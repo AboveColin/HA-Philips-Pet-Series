@@ -128,6 +128,23 @@ not start, try a Chromium-based browser such as Chrome, or convert the stream to
 H.264 as described in
 [docs/nvr.md](docs/nvr.md#option-b-recording-plus-live-view-in-a-web-browser).
 
+### Talking through the feeder
+
+The feeder has a speaker, and the camera entity can send your voice to it.
+Home Assistant added two-way audio for cameras in 2026.11 as a preview feature,
+so three things have to be in place:
+
+- Home Assistant 2026.11 or later. This was tested on 2026.12.
+- **Two-way audio** switched on under **Settings > System > Labs**.
+- Home Assistant opened over HTTPS, because a browser only gives a page the
+  microphone on a secure address.
+
+Then open the camera entity and press **Start talking** below the live picture.
+Press **Stop talking** when you are done. The picture and the sound from the
+feeder keep playing while you talk.
+
+On an older Home Assistant the camera works as before, without the button.
+
 Recording in Frigate, go2rtc or a similar NVR is covered in
 **[docs/nvr.md](docs/nvr.md)**, including which settings to change first and
 what each option costs you in CPU.
