@@ -15,6 +15,12 @@ from .bridge import CAMERA_MODE_DISABLED
 from .entity import PhilipsPetsSeriesEntity, iter_home_devices
 from petsseries.crypto import decrypt_image
 
+try:
+    from homeassistant.components.camera import CameraEntityCapabilities
+except ImportError:
+    # Home Assistant before 2026.11 has no two-way audio for cameras.
+    CameraEntityCapabilities = None
+
 _LOGGER = logging.getLogger(__name__)
 
 async def async_setup_entry(
@@ -68,6 +74,12 @@ class PhilipsPetsSeriesCamera(PhilipsPetsSeriesEntity, Camera):
         # the camera bridge is switched off entirely.
         if bridge.camera_mode != CAMERA_MODE_DISABLED:
             self._attr_supported_features = CameraEntityFeature.STREAM
+            # The bridge offers an RTSP backchannel that plays on the feeder's
+            # speaker.
+            if CameraEntityCapabilities is not None:
+                self._attr_camera_entity_capabilities = CameraEntityCapabilities(
+                    two_way_audio=True
+                )
 
     @property
     def is_streaming(self) -> bool:
