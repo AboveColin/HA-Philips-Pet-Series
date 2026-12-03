@@ -47,6 +47,7 @@ from .bridge import PhilipsCameraBridgeManager
 from .frontend import JSModuleRegistration
 from .lanbeacon import BeaconListener
 from .datapoints import datapoints
+from .entry_settings import SettingsInUse
 
 PLATFORMS = [
     Platform.BINARY_SENSOR,
@@ -446,21 +447,21 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     access_token = data.get("access_token")
     refresh_token = data.get("refresh_token")
     id_token = data.get(CONF_ID_TOKEN)
+    settings_in_use = SettingsInUse(entry.data, entry.options)
 
     async def save_tokens_callback(
         access_token: str, refresh_token: str, refreshed_id_token: str | None = None
     ) -> None:
         """Save tokens to config entry."""
         _LOGGER.debug("Saving new tokens to config entry")
-        hass.config_entries.async_update_entry(
-            entry,
-            data={
-                **entry.data,
-                "access_token": access_token,
-                "refresh_token": refresh_token,
-                CONF_ID_TOKEN: refreshed_id_token or entry.data.get(CONF_ID_TOKEN),
-            },
-        )
+        data_with_new_tokens = {
+            **entry.data,
+            "access_token": access_token,
+            "refresh_token": refresh_token,
+            CONF_ID_TOKEN: refreshed_id_token or entry.data.get(CONF_ID_TOKEN),
+        }
+        settings_in_use.record_saved_data(data_with_new_tokens)
+        hass.config_entries.async_update_entry(entry, data=data_with_new_tokens)
 
     client = PetsSeriesClient(
         token_file=None,
@@ -497,6 +498,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     hass.data[DOMAIN][entry.entry_id] = {
         "client": client,
         "coordinator": coordinator,
+        "settings_in_use": settings_in_use,
     }
 
     bridge = PhilipsCameraBridgeManager(hass, entry, client, coordinator)
@@ -518,7 +520,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     hass.data[DOMAIN][entry.entry_id]["beacons"] = beacons
 
     # Camera streaming mode is read at bridge start, so apply option changes by
-    # reloading the entry.
+    # reloading the entry. A token save is no such change.
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
 
     _async_migrate_unique_ids(hass, entry)
@@ -843,7 +845,13 @@ async def async_remove_config_entry_device(
 
 
 async def _async_update_listener(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Reload the entry when its options change."""
+    """Reload the entry when it holds settings that are not in use yet."""
+    loaded_entry = hass.data.get(DOMAIN, {}).get(entry.entry_id)
+    if loaded_entry is None:
+        # The entry is being unloaded. Its next setup reads the entry as it is.
+        return
+    if not loaded_entry["settings_in_use"].differs_from(entry.data, entry.options):
+        return
     await hass.config_entries.async_reload(entry.entry_id)
 
 
