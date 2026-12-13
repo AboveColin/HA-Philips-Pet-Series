@@ -85,6 +85,17 @@ def device_listed(coordinator, device_id) -> bool:
     return any(str(device.id) == str(device_id) for device in data.get("devices", []))
 
 
+def serves_meals(coordinator, device) -> bool:
+    """Return whether a device is a feeder, not a fountain."""
+    data = coordinator.data or {}
+    # Only feeders have the feeder_voice_audio_id setting. The meals cover a
+    # feeder whose settings could not be read.
+    settings = data.get("full_settings", {}).get(device.id)
+    return getattr(settings, "feeder_voice_audio_id", None) is not None or any(
+        str(meal.device_id) == str(device.id) for meal in data.get("meals", [])
+    )
+
+
 def iter_home_devices(coordinator):
     """Yield each API home/device relationship exactly once."""
     homes = {home.id: home for home in coordinator.data.get("homes", [])}

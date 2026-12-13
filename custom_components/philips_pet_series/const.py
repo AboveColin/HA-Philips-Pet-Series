@@ -42,6 +42,12 @@ CONF_LANGUAGE = "language"
 CONF_COUNTRY = "country"
 CONF_CAMERA_MODE = "camera_mode"
 CONF_IDLE_TIMEOUT = "idle_timeout_minutes"
+# Whether food dispensed from Home Assistant is taken off the next meal.
+CONF_DEDUCT_DISPENSED = "deduct_dispensed"
+DEDUCT_DISPENSED_DEFAULT = True
+# Whether portions that the next meal does not have come off the one after it.
+CONF_DEDUCT_BEYOND_NEXT = "deduct_beyond_next"
+DEDUCT_BEYOND_NEXT_DEFAULT = False
 
 # Datapoints once exposed as sensors that carried no usable meaning.  Verified
 # against two days of recorded history: 203 (a write-only command register) and

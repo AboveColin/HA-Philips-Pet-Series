@@ -26,11 +26,15 @@ from .const import (
     CONF_ACCESS_TOKEN,
     CONF_CAMERA_MODE,
     CONF_COUNTRY,
+    CONF_DEDUCT_BEYOND_NEXT,
+    CONF_DEDUCT_DISPENSED,
     CONF_IDLE_TIMEOUT,
     CONF_ID_TOKEN,
     CONF_LANGUAGE,
     CONF_REFRESH_TOKEN,
     CONF_TIMEZONE,
+    DEDUCT_BEYOND_NEXT_DEFAULT,
+    DEDUCT_DISPENSED_DEFAULT,
     DOMAIN,
 )
 
@@ -513,6 +517,14 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
                         mode=selector.NumberSelectorMode.BOX,
                     )
                 ),
+                vol.Required(
+                    CONF_DEDUCT_DISPENSED,
+                    default=merged.get(CONF_DEDUCT_DISPENSED, DEDUCT_DISPENSED_DEFAULT),
+                ): selector.BooleanSelector(),
+                vol.Required(
+                    CONF_DEDUCT_BEYOND_NEXT,
+                    default=merged.get(CONF_DEDUCT_BEYOND_NEXT, DEDUCT_BEYOND_NEXT_DEFAULT),
+                ): selector.BooleanSelector(),
             }
         )
         return self.async_show_form(step_id="init", data_schema=schema)

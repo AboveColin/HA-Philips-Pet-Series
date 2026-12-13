@@ -113,11 +113,15 @@
         "title": "Philips Pets Series options",
         "data": {
           "camera_mode": "Camera streaming",
-          "idle_timeout_minutes": "Disconnect from the camera after"
+          "idle_timeout_minutes": "Disconnect from the camera after",
+          "deduct_dispensed": "Meal plan: deduct dispensed food",
+          "deduct_beyond_next": "Meal plan: deduct beyond next meal"
         },
         "data_description": {
           "camera_mode": "The feeder allows only a few simultaneous camera connections, and opening one can disconnect the Philips app. 'Only while watching' connects on demand (recommended). 'Always on' keeps the stream up permanently, which external recorders need. 'Off' never connects to the camera.",
-          "idle_timeout_minutes": "Only used when camera streaming is set to 'Only while watching'. When you close the camera view, Home Assistant waits this long before letting go of the camera. A longer wait makes opening the camera again instant; a shorter one hands the camera back to the Philips app sooner. Five minutes suits most people."
+          "idle_timeout_minutes": "Only used when camera streaming is set to 'Only while watching'. When you close the camera view, Home Assistant waits this long before letting go of the camera. A longer wait makes opening the camera again instant; a shorter one hands the camera back to the Philips app sooner. Five minutes suits most people.",
+          "deduct_dispensed": "For food you dispense with 'Feed one portion', 'Dispense portions now' or the dashboard card. The next meal gets that much less, once. Food dispensed in the Philips app or at the feeder itself is not counted.",
+          "deduct_beyond_next": "Off: only the next meal gets less. What you give beyond its portions is extra food, and the later meals stay full. On: the rest comes off the meals after it, also those of the next day. This also applies to 'One portion given'."
         }
       }
     }
@@ -132,6 +136,10 @@
     }
   },
   "issues": {
+    "meal_still_off": {
+      "title": "Changed meals are not back to normal",
+      "description": "These meals were changed for one time and could not be put back to normal: {meals}. A meal without a portion count is still switched off, and the feeder does not serve it.\n\nHome Assistant keeps trying. To be sure, correct the meals in the Philips app. This message goes away when Home Assistant sees that they are right."
+    },
     "device_moved": {
       "title": "{name} has a new device id",
       "fix_flow": {

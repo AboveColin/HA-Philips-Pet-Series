@@ -24,6 +24,10 @@ class SettingsInUse:
         """Record entry data that the running integration saved itself."""
         self._data = dict(data)
 
+    def record_saved_options(self, options: Mapping[str, Any]) -> None:
+        """Record options that are in effect already, without a reload."""
+        self._options = dict(options)
+
     def differs_from(self, data: Mapping[str, Any], options: Mapping[str, Any]) -> bool:
         """Return whether the entry holds settings that are not in use yet."""
         return dict(data) != self._data or dict(options) != self._options

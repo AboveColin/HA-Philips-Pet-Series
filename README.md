@@ -149,6 +149,98 @@ Recording in Frigate, go2rtc or a similar NVR is covered in
 **[docs/nvr.md](docs/nvr.md)**, including which settings to change first and
 what each option costs you in CPU.
 
+## Skipping a meal
+
+The schedule stays on the feeder and keeps running without Home Assistant. You
+can make single exceptions:
+
+| Entity | What it does |
+| --- | --- |
+| **Skip meal 19:04** (a switch per meal) | Skips this meal once |
+| **Feed next meal now** | Serves the portions of the next meal now, and skips it at its time |
+| **Skip next meal** | Skips the next meal, because you fed by hand |
+| **One portion given** | Takes one portion off the next meal, because you gave it already. Each press takes one more, until the meal is skipped. Dispenses nothing |
+| **Switch all meals on** | Ends all skips, puts lowered portions back, and also switches on the meals you switched off in the app |
+| **Meal still off** (a problem sensor) | Goes on when a skipped meal could not be switched on again, or lowered portions could not be put back |
+
+To skip a meal, Home Assistant switches it off in the Philips cloud and switches
+it on again five minutes after its time. Until then the Philips app shows it as
+off. The skip switch goes off by itself. Lowered portions work the same way: the
+app shows the lower count, and the usual count comes back after the meal.
+
+- A meal that starts in less than a minute cannot be skipped any more.
+- After **Feed next meal now** or **Skip next meal**, both buttons refuse a second
+  press for a minute. It would take the meal after next.
+- When the feeder does not confirm the feed command, the next meal stays
+  scheduled and Home Assistant asks you to check the bowl.
+- When you switch a skipped meal on in the Philips app, the skip ends. When you
+  change lowered portions in the app, your number stays.
+- When a change fails, the next meal goes back to its full amount.
+
+**A changed meal needs Home Assistant and the internet to go back to normal.**
+While either is down the meal stays off or small, on the following days too.
+Home Assistant makes up for it as soon as both work again. Before you replace
+this version with one that has no skip switches, press **Switch all meals on**.
+
+### Dispensed portions come off the meal plan
+
+What you dispense with **Feed one portion**, **Dispense portions now** or the
+feeder card is taken off the next meal, once. When you dispense as much as the
+next meal has, or more, that meal is skipped. Do not press **One portion given**
+as well, or the food counts twice.
+
+Two switches on the page of the feeder change this. They are also in the options
+of the integration, under **Configure**. With several feeders, they apply to all
+of them.
+
+| Switch | Default | What it does |
+| --- | --- | --- |
+| **Meal plan: deduct dispensed food** | On | Off: dispensing never changes the meal plan |
+| **Meal plan: deduct beyond next meal** | Off | On: portions that the next meal does not have come off the meals after it, also those of the next day. Off: they are extra food, and **One portion given** refuses once the next meal is skipped |
+
+- Food dispensed in the Philips app or with the button on the feeder is not
+  counted.
+- When the feed command fails, or the feeder is offline, nothing is taken off.
+- When the food is out but the meal could not be changed, for example less than a
+  minute before it, the feed button reports no error. A notification tells you
+  instead, and the meal is served in full.
+
+### A notification when a meal stays off
+
+Replace the two entity ids with yours.
+
+```yaml
+alias: Feeder meal still off
+triggers:
+  - trigger: state
+    entity_id: binary_sensor.feeder_meal_still_off
+    to: "on"
+actions:
+  - action: notify.mobile_app_your_phone
+    data:
+      title: Pet feeder
+      message: >-
+        Switched off or too small:
+        {{ state_attr('binary_sensor.feeder_meal_still_off', 'meals') | join(', ') }}.
+        Correct it in the Philips app.
+```
+
+### A card for the skips
+
+```yaml
+type: entities
+title: Pet feeder
+entities:
+  - sensor.feeder_next_meal
+  - switch.feeder_skip_meal_19_04
+  - switch.feeder_skip_meal_22_04
+  - button.feeder_feed_next_meal_now
+  - button.feeder_skip_next_meal
+  - button.feeder_one_portion_given
+  - button.feeder_switch_all_meals_on
+  - binary_sensor.feeder_meal_still_off
+```
+
 ## The dashboard cards
 
 The integration ships three Lovelace cards and registers them for you, so there

@@ -12,7 +12,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.util import dt as dt_util
 
 from . import DOMAIN, PhilipsPetsSeriesDataUpdateCoordinator
-from .entity import PhilipsPetsSeriesEntity, iter_home_devices
+from .entity import PhilipsPetsSeriesEntity, iter_home_devices, serves_meals
 from .meals import device_meals
 
 _CONDITIONS = {
@@ -61,6 +61,12 @@ async def async_setup_entry(
         PhilipsPetsSeriesScheduledFeedingSensor(coordinator, home, device)
         for home, device in iter_home_devices(coordinator)
     ]
+    skips = hass.data[DOMAIN][config_entry.entry_id]["skips"]
+    entities += [
+        PhilipsPetsSeriesMealStillOffSensor(coordinator, home, device, skips)
+        for home, device in iter_home_devices(coordinator)
+        if serves_meals(coordinator, device)
+    ]
     beacons = hass.data[DOMAIN][config_entry.entry_id].get("beacons")
     if beacons is not None:
         entities += [
@@ -101,6 +107,36 @@ class PhilipsPetsSeriesOnLanSensor(PhilipsPetsSeriesEntity, BinarySensorEntity):
     @property
     def is_on(self) -> bool:
         return self._beacons.seen(self.coordinator.tuya_device_id(self._device)) is not None
+
+
+class PhilipsPetsSeriesMealStillOffSensor(PhilipsPetsSeriesEntity, BinarySensorEntity):
+    """Whether a skipped or lowered meal could not be put back to normal.
+
+    The trigger for a phone notification: the meal is not served, or too small,
+    until it is corrected here or in the Philips app.
+    """
+
+    _attr_device_class = BinarySensorDeviceClass.PROBLEM
+    _attr_name = "Meal still off"
+
+    def __init__(self, coordinator, home, device, skips) -> None:
+        super().__init__(coordinator, device, home)
+        self._skips = skips
+        self._attr_unique_id = f"{device.id}_meal_still_off"
+
+    @property
+    def available(self) -> bool:
+        # The usual cause is a cloud that does not answer. The sensor must not
+        # go unavailable at the moment it is needed.
+        return True
+
+    @property
+    def is_on(self) -> bool:
+        return bool(self._skips.alerts(str(self._device.id)))
+
+    @property
+    def extra_state_attributes(self):
+        return {"meals": [skip.describe() for skip in self._skips.alerts(str(self._device.id))]}
 
 
 class PhilipsPetsSeriesScheduledFeedingSensor(PhilipsPetsSeriesEntity, BinarySensorEntity):
