@@ -74,3 +74,10 @@ datapoints = {
         "path": "tuya_status",
     },
 }
+
+
+def feed_dp_id(device) -> str:
+    """Return the datapoint that dispenses food on this model."""
+    # The mobile app uses DP 101 for PAW3300/feeder-essential and
+    # DP 201 for the legacy feeder path.
+    return "101" if device.product_ctn in {"PAW3300", "PAW3320"} else "201"

@@ -1,0 +1,8 @@
+pytest-homeassistant-custom-component
+petsseries==1.4.0
+tuya-mobile==1.2.0
+# The camera component imports it when it loads.
+PyTurboJPEG
+# habluetooth 10 removed recover_adapter, which pytest-homeassistant-custom-component
+# 0.13.375 patches in a fixture that every test uses.
+habluetooth==9.0.0; python_version >= "3.14"

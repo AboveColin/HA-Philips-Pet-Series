@@ -29,6 +29,7 @@ class MealOccurrence:
     name: str
     portions: object
     feed_time: str
+    meal_id: str = ""
 
 
 def device_meals(coordinator, device_id) -> list:
@@ -65,8 +66,13 @@ def _parse_feed_time(meal):
 
 def occurrences(coordinator, device_id, start: datetime, end: datetime) -> list[MealOccurrence]:
     """Expand a device's meals into every occurrence between start and end."""
+    return _expand(device_meals(coordinator, device_id), start, end)
+
+
+def _expand(meals, start: datetime, end: datetime) -> list[MealOccurrence]:
+    """Expand meals into every occurrence between start and end."""
     result: list[MealOccurrence] = []
-    for meal in device_meals(coordinator, device_id):
+    for meal in meals:
         parsed = _parse_feed_time(meal)
         if parsed is None:
             continue
@@ -97,6 +103,7 @@ def occurrences(coordinator, device_id, start: datetime, end: datetime) -> list[
                             name=getattr(meal, "name", "Meal"),
                             portions=getattr(meal, "portion_amount", None),
                             feed_time=getattr(meal, "feed_time", ""),
+                            meal_id=str(getattr(meal, "id", "")),
                         )
                     )
             current += timedelta(days=1)
@@ -117,3 +124,12 @@ def next_occurrence(coordinator, device_id, now: datetime | None = None):
         if occurrence.start > now:
             return occurrence
     return None
+
+
+def next_meal_start(meal, now: datetime | None = None) -> datetime | None:
+    """Return when one meal is next due, whether it is switched on or not."""
+    now = now or dt_util.now()
+    return next(
+        (o.start for o in _expand([meal], now, now + timedelta(days=8)) if o.start > now),
+        None,
+    )

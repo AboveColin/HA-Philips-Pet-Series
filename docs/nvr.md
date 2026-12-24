@@ -75,9 +75,13 @@ Two things worth knowing:
   need to refer to itself.
 
 If you move the feeder to the Philips HomeID app, or pair it again, it gets a
-new device id, and the camera address changes with it. Look up the new device
-id and change the address in Frigate. When a recorder still asks for the old address, Home
-Assistant shows the new one under **Settings > Repairs**.
+new device id, and the camera address changes with it. The old address keeps
+working when you select **Move to** in the repair for the old feeder.
+
+Did you move the feeder before version 1.6.0? When the recorder asks for the old
+address, **Settings > Repairs** shows an issue. Open it and select **Submit** to
+let the old address lead to the feeder again, or use the new address that it
+shows.
 
 > ### Easy mistakes to avoid
 >

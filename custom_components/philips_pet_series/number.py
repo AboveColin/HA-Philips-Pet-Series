@@ -11,7 +11,7 @@ from petsseries.api import PetsSeriesClient
 
 from . import DOMAIN, PhilipsPetsSeriesDataUpdateCoordinator
 from .entity import PhilipsPetsSeriesEntity, iter_home_devices
-from .datapoints import datapoints
+from .datapoints import datapoints, feed_dp_id
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -42,6 +42,7 @@ async def async_setup_entry(
     """Set up the Philips Pets Series number entities."""
     coordinator: PhilipsPetsSeriesDataUpdateCoordinator = hass.data[DOMAIN][config_entry.entry_id]["coordinator"]
     client: PetsSeriesClient = hass.data[DOMAIN][config_entry.entry_id]["client"]
+    skips = hass.data[DOMAIN][config_entry.entry_id]["skips"]
 
     numbers = []
 
@@ -68,7 +69,7 @@ async def async_setup_entry(
                         # An action rather than a setting: writing it feeds the
                         # pet straight away, so it belongs with the controls.
                         number_entitiy = PhilipsPetsSeriesNumber(
-                            coordinator, client, home, device, str(dp_id), dp_code, dp_info["properties"], dp_path
+                            coordinator, client, home, device, str(dp_id), dp_code, dp_info["properties"], dp_path, skips=skips
                         )
                     else:
                         number_entitiy = PhilipsPetsSeriesNumber(
@@ -81,10 +82,12 @@ async def async_setup_entry(
 class PhilipsPetsSeriesNumber(PhilipsPetsSeriesEntity, NumberEntity):
     """Representation of a Philips Pets Series number entity for Integer datapoints."""
 
-    def __init__(self, coordinator, client, home, device, dp_id, dp_code, properties, dp_path, category=None):
+    def __init__(self, coordinator, client, home, device, dp_id, dp_code, properties, dp_path, category=None, skips=None):
         """Initialize the number entity."""
         super().__init__(coordinator, device, home)
         self._client = client
+        # Only set for the number that dispenses food.
+        self._skips = skips
         self._dp_id = dp_id
         self._dp_code = dp_code
         self._properties = properties
@@ -191,10 +194,19 @@ class PhilipsPetsSeriesNumber(PhilipsPetsSeriesEntity, NumberEntity):
                 int_value,
             )
             dp_code = self._dp_id
-            await self._client.publish_cloud_dps(
+            sent = await self._client.publish_cloud_dps(
                 self.coordinator.tuya_device_id(self._device),
                 {dp_code: int_value},
             )
+            # Not for a model that feeds with another datapoint: there is no
+            # proof that this write dispenses anything there.
+            if (
+                self._skips is not None
+                and sent
+                and int_value > 0
+                and dp_code == feed_dp_id(self._device)
+            ):
+                self._skips.dispensed(self._device, int_value)
             await self.coordinator.async_request_refresh()
         except Exception as e:
             raise HomeAssistantError(

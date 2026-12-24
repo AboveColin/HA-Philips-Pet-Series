@@ -15,6 +15,7 @@ from typing import Any
 import voluptuous as vol
 
 from homeassistant.components.repairs import RepairsFlow
+from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResult
 from homeassistant.helpers import device_registry as dr
@@ -25,7 +26,8 @@ from homeassistant.helpers import selector
 from petsseries.models import Meal
 
 from . import migration
-from .const import DOMAIN
+from .const import CONF_FORMER_CAMERA_PATHS, DOMAIN
+from .stream_path import after_move, with_former_path
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -66,6 +68,48 @@ def _remove_from_entry(
     integration. Home Assistant removes the device when no entry is left.
     """
     device_registry.async_update_device(device_entry_id, remove_config_entry_id=entry_id)
+
+
+def _save_former_paths(
+    hass: HomeAssistant, entry: ConfigEntry, former_paths: dict[str, list[str]]
+) -> None:
+    """Save the former camera paths. The caller reloads the entry to use them."""
+    data = {**entry.data, CONF_FORMER_CAMERA_PATHS: former_paths}
+    settings_in_use = _entry_data(hass, entry.entry_id).get("settings_in_use")
+    if settings_in_use is not None:
+        # The update listener would reload the entry a second time.
+        settings_in_use.record_saved_data(data)
+    hass.config_entries.async_update_entry(entry, data=data)
+
+
+class CameraAddressRepairFlow(RepairsFlow):
+    """Let a former camera address lead to the feeder's camera again."""
+
+    def __init__(self, entry_id: str, camera_id: str, old_path: str) -> None:
+        self._entry_id = entry_id
+        self._camera_id = camera_id
+        self._old_path = old_path
+
+    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> FlowResult:
+        return await self.async_step_confirm()
+
+    async def async_step_confirm(self, user_input: dict[str, Any] | None = None) -> FlowResult:
+        entry = self.hass.config_entries.async_get_entry(self._entry_id)
+        if entry is None:
+            return self.async_abort(reason="not_loaded")
+        if user_input is None:
+            issue = ir.async_get(self.hass).async_get_issue(DOMAIN, self.issue_id)
+            return self.async_show_form(
+                step_id="confirm",
+                data_schema=vol.Schema({}),
+                description_placeholders=issue.translation_placeholders if issue else None,
+            )
+        former_paths = entry.data.get(CONF_FORMER_CAMERA_PATHS, {})
+        _save_former_paths(
+            self.hass, entry, with_former_path(former_paths, self._camera_id, self._old_path)
+        )
+        await self.hass.config_entries.async_reload(entry.entry_id)
+        return self.async_create_entry(data={})
 
 
 class DeviceGoneRepairFlow(RepairsFlow):
@@ -198,6 +242,10 @@ class DeviceGoneRepairFlow(RepairsFlow):
             name_by_user=new_device.name_by_user or old.name_by_user,
         )
         _remove_from_entry(device_registry, old.id, self._entry_id)
+        entry = hass.config_entries.async_get_entry(self._entry_id)
+        if entry is not None:
+            former_paths = entry.data.get(CONF_FORMER_CAMERA_PATHS, {})
+            _save_former_paths(hass, entry, after_move(former_paths, old_id, new_id))
         _LOGGER.info(
             "Moved %d entities from device %s to device %s, removed %d",
             len(moves), old_id, new_id, len(drops),
@@ -280,4 +328,8 @@ async def async_create_fix_flow(
 ) -> RepairsFlow:
     """Return the repair flow for an issue of this integration."""
     data = data or {}
+    if "camera_id" in data:
+        return CameraAddressRepairFlow(
+            str(data["entry_id"]), str(data["camera_id"]), str(data["old_path"])
+        )
     return DeviceGoneRepairFlow(issue_id, str(data.get("entry_id")), str(data.get("device_id")))

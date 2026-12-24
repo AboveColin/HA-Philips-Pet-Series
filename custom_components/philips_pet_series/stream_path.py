@@ -9,6 +9,7 @@ This file imports nothing from Home Assistant, so the tests load it alone.
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 
 # The text the camera bridge logs when it answers a request with a 404. The
 # path comes from any client on the network, so only a path of the form that
@@ -27,3 +28,24 @@ def outdated_path(log_line: str, device_id: str) -> str | None:
     if match is None or match.group(1) == stream_path(device_id):
         return None
     return match.group(1)
+
+
+def with_former_path(
+    former_paths: Mapping[str, list[str]], device_id: str, path: str
+) -> dict[str, list[str]]:
+    """Return former_paths with one more path that leads to a device."""
+    paths = [p for p in former_paths.get(device_id, []) if p != path]
+    return {**former_paths, device_id: [*paths, path]}
+
+
+def after_move(
+    former_paths: Mapping[str, list[str]], old_id: str, new_id: str
+) -> dict[str, list[str]]:
+    """Return former_paths after a feeder got a new device id.
+
+    A feeder can move more than once, so the paths of the old id move along.
+    """
+    result = {key: list(paths) for key, paths in former_paths.items() if key != old_id}
+    for path in [*former_paths.get(old_id, []), stream_path(old_id)]:
+        result = with_former_path(result, new_id, path)
+    return result

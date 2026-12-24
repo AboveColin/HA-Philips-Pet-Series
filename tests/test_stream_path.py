@@ -27,6 +27,23 @@ def test_request_for_the_current_id_is_not_outdated():
     assert stream_path.outdated_path(line, NEW_ID.upper()) is None
 
 
+def test_a_move_takes_every_former_path_along():
+    first = stream_path.after_move({}, "a", "b")
+    assert first == {"b": ["/philips-pet-a"]}
+    second = stream_path.after_move(first, "b", "c")
+    assert second == {"c": ["/philips-pet-a", "/philips-pet-b"]}
+    # The mapping that is stored in the entry is not changed in place.
+    assert first == {"b": ["/philips-pet-a"]}
+
+
+def test_a_path_is_kept_once():
+    once = stream_path.with_former_path({"other": ["/x"]}, "b", "/philips-pet-a")
+    assert stream_path.with_former_path(once, "b", "/philips-pet-a") == {
+        "other": ["/x"],
+        "b": ["/philips-pet-a"],
+    }
+
+
 @pytest.mark.parametrize(
     "line",
     [

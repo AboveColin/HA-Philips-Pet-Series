@@ -9,7 +9,8 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from . import DOMAIN, PhilipsPetsSeriesDataUpdateCoordinator
-from .entity import PhilipsPetsSeriesEntity, iter_home_devices
+from .datapoints import feed_dp_id
+from .entity import PhilipsPetsSeriesEntity, iter_home_devices, serves_meals
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -22,12 +23,14 @@ async def async_setup_entry(
     coordinator: PhilipsPetsSeriesDataUpdateCoordinator = hass.data[DOMAIN][config_entry.entry_id]["coordinator"]
     client = hass.data[DOMAIN][config_entry.entry_id]["client"]
 
+    skips = hass.data[DOMAIN][config_entry.entry_id]["skips"]
+
     buttons = []
 
     for home, device in iter_home_devices(coordinator):
             # Assuming you want one feed button per device
             if client.tuya_client or getattr(client.auth, "id_token", None):
-                buttons.append(PhilipsPetsSeriesFeedButton(coordinator, client, home, device))
+                buttons.append(PhilipsPetsSeriesFeedButton(coordinator, client, skips, home, device))
 
             full_settings = coordinator.data.get("full_settings", {}).get(device.id)
             # Only feeders have the feeder_voice_audio_id setting.
@@ -35,6 +38,13 @@ async def async_setup_entry(
                 full_settings, "feeder_voice_audio_id", None
             ) is not None:
                 buttons.append(PhilipsPetsSeriesPlayVoiceButton(coordinator, client, home, device))
+
+            if serves_meals(coordinator, device):
+                buttons.append(PhilipsPetsSeriesManualFedButton(coordinator, skips, home, device))
+                buttons.append(PhilipsPetsSeriesPortionGivenButton(coordinator, skips, home, device))
+                buttons.append(PhilipsPetsSeriesResetMealsButton(coordinator, skips, home, device))
+                if getattr(client.auth, "id_token", None):
+                    buttons.append(PhilipsPetsSeriesFeedAheadButton(coordinator, skips, home, device))
 
             # Check for filter settings to add Reset Filter button
             if full_settings and (
@@ -57,10 +67,11 @@ class PhilipsPetsSeriesFeedButton(PhilipsPetsSeriesEntity, ButtonEntity):
     once, set the "Dispense portions now" number instead.
     """
 
-    def __init__(self, coordinator, client, home, device):
+    def __init__(self, coordinator, client, skips, home, device):
         """Initialize the feed button."""
         super().__init__(coordinator, device, home)
         self._client = client
+        self._skips = skips
         self._attr_unique_id = f"{device.id}_feed_button"
         self._attr_name = "Feed one portion"
         self._attr_icon = "mdi:food-drumstick"
@@ -70,21 +81,83 @@ class PhilipsPetsSeriesFeedButton(PhilipsPetsSeriesEntity, ButtonEntity):
         """Handle the button press to perform a single feed action."""
         _LOGGER.info(f"Feed button pressed for device {self._device.id} ({self._device.name})")
         try:
-            # The mobile app uses DP 101 for PAW3300/feeder-essential and
-            # DP 201 for the legacy feeder path. Keep this at one portion.
-            dp_id = "101" if self._device.product_ctn in {"PAW3300", "PAW3320"} else "201"
+            # Keep this at one portion.
+            dp_id = feed_dp_id(self._device)
             if getattr(self._client.auth, "id_token", None):
-                await self._client.publish_cloud_dps(
+                sent = await self._client.publish_cloud_dps(
                     self.coordinator.tuya_device_id(self._device),
                     {dp_id: 1.0},
                 )
             else:
-                await self.hass.async_add_executor_job(self._client.feed_num, 1)
+                sent = await self.hass.async_add_executor_job(self._client.feed_num, 1)
             _LOGGER.info("Successfully triggered feed DP %s for device %s", dp_id, self._device.id)
 
+            # The client returns False when it could not send the command.
+            if sent:
+                self._skips.dispensed(self._device, 1)
             await self.coordinator.async_request_refresh()
         except Exception as e:
             raise HomeAssistantError(f"Failed to dispense food: {e}") from e
+
+
+class PhilipsPetsSeriesFeedAheadButton(PhilipsPetsSeriesEntity, ButtonEntity):
+    """Serve the next meal now, and skip it at its scheduled time."""
+
+    _attr_icon = "mdi:clock-fast"
+    _attr_name = "Feed next meal now"
+
+    def __init__(self, coordinator, skips, home, device):
+        super().__init__(coordinator, device, home)
+        self._skips = skips
+        self._attr_unique_id = f"{device.id}_feed_ahead_button"
+
+    async def async_press(self) -> None:
+        await self._skips.async_feed_ahead(self._device)
+
+
+class PhilipsPetsSeriesManualFedButton(PhilipsPetsSeriesEntity, ButtonEntity):
+    """Skip the next meal, because the animal was fed by hand."""
+
+    _attr_icon = "mdi:hand-heart"
+    _attr_name = "Skip next meal"
+
+    def __init__(self, coordinator, skips, home, device):
+        super().__init__(coordinator, device, home)
+        self._skips = skips
+        self._attr_unique_id = f"{device.id}_manual_fed_button"
+
+    async def async_press(self) -> None:
+        await self._skips.async_manual_fed(self._device)
+
+
+class PhilipsPetsSeriesPortionGivenButton(PhilipsPetsSeriesEntity, ButtonEntity):
+    """Take one portion off the next meal. This button dispenses nothing."""
+
+    _attr_icon = "mdi:numeric-negative-1"
+    _attr_name = "One portion given"
+
+    def __init__(self, coordinator, skips, home, device):
+        super().__init__(coordinator, device, home)
+        self._skips = skips
+        self._attr_unique_id = f"{device.id}_portion_given_button"
+
+    async def async_press(self) -> None:
+        await self._skips.async_portion_given(self._device)
+
+
+class PhilipsPetsSeriesResetMealsButton(PhilipsPetsSeriesEntity, ButtonEntity):
+    """Undo all changes, and switch on what was switched off in the app."""
+
+    _attr_icon = "mdi:restore"
+    _attr_name = "Switch all meals on"
+
+    def __init__(self, coordinator, skips, home, device):
+        super().__init__(coordinator, device, home)
+        self._skips = skips
+        self._attr_unique_id = f"{device.id}_reset_meals_button"
+
+    async def async_press(self) -> None:
+        await self._skips.async_reset(self._home, self._device)
 
 
 class PhilipsPetsSeriesPlayVoiceButton(PhilipsPetsSeriesEntity, ButtonEntity):

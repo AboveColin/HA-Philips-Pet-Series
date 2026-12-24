@@ -60,3 +60,13 @@ def test_tokens_from_a_new_sign_in_need_a_reload():
     signed_in_again = {**DATA, "access_token": "access-9", "refresh_token": "refresh-9"}
 
     assert settings.differs_from(signed_in_again, OPTIONS)
+
+
+def test_an_option_that_is_in_effect_already_needs_no_reload():
+    settings = entry_settings.SettingsInUse(DATA, OPTIONS)
+    options = {**OPTIONS, "deduct_dispensed": False}
+
+    settings.record_saved_options(options)
+
+    assert not settings.differs_from(DATA, options)
+    assert settings.differs_from(DATA, {**options, "camera_mode": "always"})

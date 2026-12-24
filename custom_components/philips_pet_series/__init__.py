@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+from dataclasses import replace
 import ipaddress
 import json
 import datetime as dt
@@ -42,12 +43,13 @@ from .const import (
     DOMAIN,
     REMOVED_DP_SENSORS,
 )
-from . import eventlog, firmware, migration, websocket
+from . import eventlog, firmware, meal_actions, migration, websocket
 from .bridge import PhilipsCameraBridgeManager
 from .frontend import JSModuleRegistration
 from .lanbeacon import BeaconListener
 from .datapoints import datapoints
 from .entry_settings import SettingsInUse
+from .skip_manager import SkipManager, async_release_removed_entry
 
 PLATFORMS = [
     Platform.BINARY_SENSOR,
@@ -111,6 +113,9 @@ class PhilipsPetsSeriesDataUpdateCoordinator(DataUpdateCoordinator):
         # again from here.
         self._meal_store = Store(hass, 1, f"{DOMAIN}.meal_schedules.{entry_id or 'default'}")
         self.saved_meals: dict[str, dict] | None = None
+        # What is usual for the meals that SkipManager has changed for one
+        # occurrence: meal id -> fields.
+        self.usual_meals: dict[str, dict] = {}
         # time.monotonic() of the last voice recordings read, per device.
         self._voice_read_at: dict[str, float] = {}
 
@@ -144,6 +149,9 @@ class PhilipsPetsSeriesDataUpdateCoordinator(DataUpdateCoordinator):
         """Save the schedule of each listed device that has meals."""
         saved = await self.async_load_saved_meals()
         names = {str(device.id): str(device.name) for device in devices}
+        # A skipped meal is off for hours, not for good. Saved as off, a later
+        # restore on a new device would leave it off.
+        meals = [replace(meal, **self.usual_meals.get(str(meal.id), {})) for meal in meals]
         current = migration.schedules(devices, meals)
         if migration.merge_saved(saved, current, names, dt_util.utcnow().isoformat()):
             await self._meal_store.async_save(saved)
@@ -219,6 +227,9 @@ class PhilipsPetsSeriesDataUpdateCoordinator(DataUpdateCoordinator):
             meal_devices = []
             home_devices_by_home = {}
             meals = []
+            # False when a meal list could not be read: a meal missing from
+            # it then does not mean the meal is gone.
+            meals_complete = True
             events_by_home_and_type = {}
             invites_by_home = {}
             settings = {}
@@ -268,6 +279,7 @@ class PhilipsPetsSeriesDataUpdateCoordinator(DataUpdateCoordinator):
                 except Exception as e:
                     _LOGGER.warning("Failed to fetch devices for home %s: %s", home.id, e)
                     devices_complete = False
+                    meals_complete = False
                     continue
 
                 events_by_home_and_type.update(
@@ -381,6 +393,7 @@ class PhilipsPetsSeriesDataUpdateCoordinator(DataUpdateCoordinator):
                     _LOGGER.debug("Fetched %d meals for home %s", len(home_meals), home.id)
                 except Exception as e:
                     _LOGGER.warning("Failed to fetch meals for home %s: %s", home.id, e)
+                    meals_complete = False
 
                 # Fetch invites
                 try:
@@ -413,6 +426,7 @@ class PhilipsPetsSeriesDataUpdateCoordinator(DataUpdateCoordinator):
                 "devices": devices,
                 "devices_complete": devices_complete,
                 "meals": meals,
+                "meals_complete": meals_complete,
                 "invites": invites_by_home,
                 "events_by_home_and_type": events_by_home_and_type,
                 "event_types": event_types,
@@ -525,6 +539,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     beacons = BeaconListener()
     await beacons.async_start()
     hass.data[DOMAIN][entry.entry_id]["beacons"] = beacons
+
+    skips = SkipManager(hass, entry, client, coordinator)
+    await skips.async_start()
+    hass.data[DOMAIN][entry.entry_id]["skips"] = skips
 
     # Camera streaming mode is read at bridge start, so apply option changes by
     # reloading the entry. A token save is no such change.
@@ -697,6 +715,7 @@ async def async_setup_services(hass: HomeAssistant, client: PetsSeriesClient):
     hass.services.async_register(DOMAIN, "create_home", handle_create_home)
     hass.services.async_register(DOMAIN, "send_home_invite", handle_send_home_invite)
     hass.services.async_register(DOMAIN, "add_device", handle_add_device)
+    meal_actions.async_register(hass)
     hass.data.setdefault(DOMAIN, {})["services_registered"] = True
     # hass.services.async_register(DOMAIN, "reset_device_filter", handle_reset_device_filter)
 
@@ -872,6 +891,11 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         beacons = entry_data.get("beacons")
         if beacons is not None:
             beacons.async_stop()
+        skips = entry_data.get("skips")
+        if skips is not None:
+            if entry.disabled_by is not None:
+                await skips.async_release()
+            await skips.async_stop()
         client = entry_data["client"]
         await client.close()
         hass.data[DOMAIN].pop(entry.entry_id)
@@ -888,6 +912,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Remove the entry's saved meals, and the cards' Lovelace resource with the last entry."""
+    await async_release_removed_entry(hass, entry)
     await Store(hass, 1, f"{DOMAIN}.meal_schedules.{entry.entry_id}").async_remove()
     if any(
         other.entry_id != entry.entry_id
