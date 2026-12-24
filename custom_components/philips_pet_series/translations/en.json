@@ -198,5 +198,131 @@
         }
       }
     }
+  },
+  "services": {
+    "create_home": {
+      "name": "Create Home",
+      "description": "Create a new home in the Philips Pet Series cloud.",
+      "fields": {
+        "name": {
+          "name": "Name",
+          "description": "The name of the new home."
+        }
+      }
+    },
+    "send_home_invite": {
+      "name": "Send Home Invite",
+      "description": "Send an invitation to join a home.",
+      "fields": {
+        "home_id": {
+          "name": "Home",
+          "description": "The home to invite someone to."
+        },
+        "email": {
+          "name": "Email",
+          "description": "The email address of the person to invite."
+        },
+        "label": {
+          "name": "Label",
+          "description": "The label/name for the invited person (e.g. \"Mom\")."
+        },
+        "role": {
+          "name": "Role",
+          "description": "The role to assign (MEMBER or ADMIN)."
+        }
+      }
+    },
+    "add_device": {
+      "name": "Add Device",
+      "description": "Add a new device to a home.",
+      "fields": {
+        "home_id": {
+          "name": "Home",
+          "description": "The home to add the device to."
+        },
+        "product_ctn": {
+          "name": "Product CTN",
+          "description": "The product CTN (e.g. PAW5320)."
+        }
+      }
+    },
+    "create_meal": {
+      "name": "Create meal",
+      "description": "Add a meal to the schedule of a feeder.",
+      "fields": {
+        "device_id": {
+          "name": "Feeder",
+          "description": "The feeder whose schedule changes."
+        },
+        "time": {
+          "name": "Time",
+          "description": "When the feeder serves the meal."
+        },
+        "portions": {
+          "name": "Portions",
+          "description": "How many portions the feeder serves."
+        },
+        "name": {
+          "name": "Name",
+          "description": "The name of the meal in the Philips app."
+        },
+        "days": {
+          "name": "Days",
+          "description": "The weekdays of the meal. All days when left out."
+        },
+        "enabled": {
+          "name": "Switched on",
+          "description": "Whether the feeder serves the meal."
+        }
+      }
+    },
+    "update_meal": {
+      "name": "Change meal",
+      "description": "Change a meal in the schedule of a feeder. What you leave out stays as it is.",
+      "fields": {
+        "device_id": {
+          "name": "Feeder",
+          "description": "The feeder whose schedule changes."
+        },
+        "time": {
+          "name": "Time now",
+          "description": "The time that the meal has now."
+        },
+        "new_time": {
+          "name": "New time",
+          "description": "The time that the meal gets."
+        },
+        "portions": {
+          "name": "Portions",
+          "description": "How many portions the feeder serves."
+        },
+        "name": {
+          "name": "Name",
+          "description": "The name of the meal in the Philips app."
+        },
+        "days": {
+          "name": "Days",
+          "description": "The weekdays of the meal."
+        },
+        "enabled": {
+          "name": "Switched on",
+          "description": "Whether the feeder serves the meal."
+        }
+      }
+    },
+    "delete_meal": {
+      "name": "Delete meal",
+      "description": "Remove a meal from the schedule of a feeder.",
+      "fields": {
+        "device_id": {
+          "name": "Feeder",
+          "description": "The feeder whose schedule changes."
+        },
+        "time": {
+          "name": "Time",
+          "description": "The time of the meal."
+        }
+      }
+    }
   }
 }

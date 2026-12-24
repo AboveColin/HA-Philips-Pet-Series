@@ -1,0 +1,328 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Philips Pet Series instellen",
+        "description": "Vul het e-mailadres van je Philips-account in. We sturen je een eenmalige code.{detail}",
+        "data": {
+          "email": "E-mailadres"
+        },
+        "data_description": {
+          "email": "Het e-mailadres van het account waar je Pet Series-apparaten bij horen."
+        }
+      },
+      "code": {
+        "title": "Vul de code van Philips in",
+        "description": "Er is een eenmalige code gestuurd naar {email}.{detail}",
+        "data": {
+          "code": "Code uit de e-mail"
+        },
+        "data_description": {
+          "code": "Vul de code uit de e-mail in."
+        }
+      },
+      "reauth_user": {
+        "title": "Opnieuw inloggen bij Philips Pet Series",
+        "description": "Vul het e-mailadres van je Philips-account in. We sturen je een nieuwe eenmalige code.{detail}",
+        "data": {
+          "email": "E-mailadres"
+        }
+      },
+      "reauth_code": {
+        "title": "Vul de code van Philips in",
+        "description": "Er is een eenmalige code gestuurd naar {email}.{detail}",
+        "data": {
+          "code": "Code uit de e-mail"
+        }
+      },
+      "reconfigure": {
+        "title": "Philips Pet Series opnieuw instellen",
+        "description": "Vul het e-mailadres in van het Philips-account dat de opgeslagen login vervangt.{detail}",
+        "data": {
+          "email": "E-mailadres"
+        }
+      },
+      "reconfigure_code": {
+        "title": "Vul de code van Philips in",
+        "description": "Er is een eenmalige code gestuurd naar {email}.{detail}",
+        "data": {
+          "code": "Code uit de e-mail"
+        }
+      },
+      "reauth_method": {
+        "title": "Opnieuw inloggen bij Philips Pet Series",
+        "description": "Je login is verlopen. Kies hoe je opnieuw wilt inloggen.",
+        "data": {
+          "auth_method": "Manier van inloggen"
+        }
+      },
+      "reauth_oauth_callback": {
+        "title": "Rond het inloggen af",
+        "description": "**Stap 1:** Open de inlogpagina:\n\n[Klik hier om in te loggen]({authorization_url})\n\n**Stap 2:** Log in met je Philips-account.\n\n**Stap 3:** Na het inloggen zie je een foutmelding over 'Failed to launch paw://login?code=...'. Zo kopieer je het adres:\n\n1. Open de Chrome DevTools (F12, of rechtermuisknop → Inspecteren)\n2. Ga naar het tabblad Console\n3. Zoek de foutmelding met het adres `paw://login?code=...`\n4. Klik in de console met de rechtermuisknop op dat adres\n5. Kies 'Copy' om het hele adres te kopiëren\n6. Plak het hieronder\n\n**Let op:** je kunt het adres niet uit de adresbalk kopiëren. Gebruik de console van de Chrome DevTools voor het adres met `paw://`.",
+        "data": {
+          "callback_url": "Adres na het inloggen"
+        },
+        "data_description": {
+          "callback_url": "Plak het hele adres dat begint met 'paw://login?...' (gekopieerd uit de console van de Chrome DevTools)"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Opnieuw inloggen bij Philips Pet Series",
+        "description": "Het inloggen is mislukt. Ga naar [deze inlogpagina]({login_url}) en haal daar nieuwe tokens op om opnieuw in te loggen.",
+        "data": {
+          "access_token": "Access token",
+          "refresh_token": "Refresh token"
+        },
+        "data_description": {
+          "access_token": "Vul je nieuwe access token in.",
+          "refresh_token": "Vul je nieuwe refresh token in."
+        }
+      },
+      "settings": {
+        "title": "Regionale instellingen",
+        "description": "Deze gaan mee met de verzoeken aan Philips en Tuya, zodat ze bij je account passen. De beginwaarden komen uit de instellingen van Home Assistant.",
+        "data": {
+          "timezone": "Tijdzone",
+          "language": "Taal",
+          "country": "Land",
+          "camera_mode": "Camerabeeld"
+        },
+        "data_description": {
+          "camera_mode": "De voerbak staat maar een paar cameraverbindingen tegelijk toe, en een nieuwe verbinding kan de Philips-app verbreken. 'Alleen tijdens het kijken' maakt verbinding als dat nodig is (aanbevolen). Kies 'Altijd aan' als iets buiten Home Assistant het beeld de hele tijd opneemt, zoals een NVR. 'Uit' maakt nooit verbinding met de camera."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Het inloggen bij Philips is niet gelukt. De reden staat bij dit formulier.",
+      "no_homes": "Het inloggen is gelukt, maar dit Philips-account heeft nog geen huis. Open de Philips Pet Series-app of de Philips HomeID-app en stel je voerbak helemaal in, zodat er een huis wordt aangemaakt. Probeer het daarna opnieuw.",
+      "invalid_auth": "De code klopt niet of is verlopen. Vraag een nieuwe code aan en probeer het opnieuw.",
+      "invalid_tuya_support": "De Tuya-ondersteuning klopt niet, of er ontbreken onderdelen.",
+      "auth_url_failed": "Het adres van de inlogpagina kon niet worden gemaakt. Probeer het opnieuw.",
+      "unknown": "Er ging iets onverwachts mis. De reden staat bij dit formulier."
+    },
+    "abort": {
+      "already_configured": "Dit Philips-account is al ingesteld.",
+      "unknown_entry": "Deze configuratie is niet bekend.",
+      "reauth_successful": "Je bent opnieuw ingelogd. Je tokens zijn bijgewerkt.",
+      "reconfigure_successful": "Het opnieuw instellen is gelukt."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Opties voor Philips Pet Series",
+        "data": {
+          "camera_mode": "Camerabeeld",
+          "idle_timeout_minutes": "Verbreek de camera na",
+          "deduct_dispensed": "Voerschema: gegeven porties aftrekken",
+          "deduct_beyond_next": "Voerschema: ook van latere maaltijden aftrekken"
+        },
+        "data_description": {
+          "camera_mode": "De voerbak staat maar een paar cameraverbindingen tegelijk toe, en een nieuwe verbinding kan de Philips-app verbreken. 'Alleen tijdens het kijken' maakt verbinding als dat nodig is (aanbevolen). 'Altijd aan' houdt het beeld de hele tijd open, en dat is nodig voor een externe recorder. 'Uit' maakt nooit verbinding met de camera.",
+          "idle_timeout_minutes": "Wordt alleen gebruikt bij 'Alleen tijdens het kijken'. Als je het camerabeeld sluit, wacht Home Assistant zo lang voordat het de camera loslaat. Wacht het langer, dan opent het beeld de volgende keer meteen. Wacht het korter, dan is de camera eerder vrij voor de Philips-app. Vijf minuten past bij de meeste mensen.",
+          "deduct_dispensed": "Voor voer dat je geeft met 'Feed one portion', 'Dispense portions now' of de kaart op je dashboard. De volgende maaltijd wordt één keer zoveel kleiner. Voer dat je geeft in de Philips-app of met de knop op de voerbak telt niet mee.",
+          "deduct_beyond_next": "Uit: alleen de volgende maaltijd wordt kleiner. Wat je meer geeft dan die maaltijd is extra voer, en de latere maaltijden blijven heel. Aan: de rest gaat van de maaltijden daarna af, ook van die van de volgende dag. Dit geldt ook voor 'One portion given'."
+        }
+      }
+    }
+  },
+  "selector": {
+    "camera_mode": {
+      "options": {
+        "on_demand": "Alleen tijdens het kijken (aanbevolen)",
+        "always": "Altijd aan",
+        "disabled": "Uit"
+      }
+    }
+  },
+  "issues": {
+    "meal_still_off": {
+      "title": "Gewijzigde maaltijden zijn nog niet hersteld",
+      "description": "Deze maaltijden zijn voor één keer gewijzigd en konden niet worden teruggezet: {meals}. Een maaltijd zonder aantal porties staat nog uit, en de voerbak geeft hem niet.\n\nHome Assistant blijft het proberen. Zet de maaltijden voor de zekerheid goed in de Philips-app. Deze melding verdwijnt als Home Assistant ziet dat ze kloppen."
+    },
+    "device_moved": {
+      "title": "{name} heeft een nieuwe apparaat-ID",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "{name} vervangen of verwijderen",
+            "description": "{name} staat niet meer in het Philips-account. Een voerbak die naar de HomeID-app verhuist, of opnieuw wordt gekoppeld, krijgt een nieuwe apparaat-ID.\n\nVerplaats de entiteiten naar het nieuwe apparaat om hun entiteit-ID's, geschiedenis en dashboards te houden. Entiteiten die het nieuwe apparaat niet heeft, worden verwijderd.\n\nBewaard voerschema ({saved_at}):\n{meals}",
+            "data": {
+              "target": "Actie",
+              "restore_meals": "Maak de bewaarde maaltijden aan op het nieuwe apparaat"
+            }
+          }
+        },
+        "abort": {
+          "not_loaded": "De integratie is niet geladen. Laad hem en probeer het opnieuw.",
+          "device_gone": "Het oude apparaat was al verwijderd.",
+          "device_back": "Het apparaat staat weer in het account. Er is niets te herstellen.",
+          "new_device_missing": "Home Assistant heeft nog geen apparaat voor de nieuwe voerbak. Herlaad de integratie en probeer het opnieuw.",
+          "meals_failed": "De entiteiten zijn verplaatst. Controleer deze maaltijden in de app: {failed}."
+        }
+      }
+    },
+    "device_removed": {
+      "title": "{name} staat niet meer in je Philips-account",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "{name} vervangen of verwijderen",
+            "description": "{name} staat niet meer in het Philips-account. Een voerbak die naar de HomeID-app verhuist, of opnieuw wordt gekoppeld, krijgt een nieuwe apparaat-ID.\n\nVerplaats de entiteiten naar het nieuwe apparaat om hun entiteit-ID's, geschiedenis en dashboards te houden. Entiteiten die het nieuwe apparaat niet heeft, worden verwijderd.\n\nBewaard voerschema ({saved_at}):\n{meals}",
+            "data": {
+              "target": "Actie",
+              "restore_meals": "Maak de bewaarde maaltijden aan op het nieuwe apparaat"
+            }
+          }
+        },
+        "abort": {
+          "not_loaded": "De integratie is niet geladen. Laad hem en probeer het opnieuw.",
+          "device_gone": "Het oude apparaat was al verwijderd.",
+          "device_back": "Het apparaat staat weer in het account. Er is niets te herstellen.",
+          "new_device_missing": "Home Assistant heeft nog geen apparaat voor de nieuwe voerbak. Herlaad de integratie en probeer het opnieuw.",
+          "meals_failed": "De entiteiten zijn verplaatst. Controleer deze maaltijden in de app: {failed}."
+        }
+      }
+    },
+    "camera_address_changed": {
+      "title": "Een recorder gebruikt een oud camera-adres van {name}",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Het oude camera-adres houden?",
+            "description": "Een recorder op je netwerk, zoals Frigate, vraagt de camera op via `{old_path}`. Een voerbak krijgt een nieuw camera-adres als hij naar de HomeID-app verhuist of opnieuw wordt gekoppeld. De recorder krijgt daardoor geen beeld.\n\nIs dit het adres in je eigen recorder? Bevestig dan dit venster. Het oude adres leidt daarna weer naar {name}, en je hoeft de recorder niet aan te passen. De camera start even opnieuw.\n\nKen je dit adres niet? Sluit dan dit venster. Misschien heeft iemand anders op je netwerk erom gevraagd.\n\nJe kunt ook het nieuwe adres in de recorder zetten:\n\n`{new_address}`"
+          }
+        },
+        "abort": {
+          "not_loaded": "De integratie is niet geladen. Laad hem en probeer het opnieuw."
+        }
+      }
+    }
+  },
+  "services": {
+    "create_home": {
+      "name": "Huis aanmaken",
+      "description": "Maak een nieuw huis aan in de cloud van Philips Pet Series.",
+      "fields": {
+        "name": {
+          "name": "Naam",
+          "description": "De naam van het nieuwe huis."
+        }
+      }
+    },
+    "send_home_invite": {
+      "name": "Uitnodigen voor een huis",
+      "description": "Stuur iemand een uitnodiging voor een huis.",
+      "fields": {
+        "home_id": {
+          "name": "Huis",
+          "description": "Het huis waarvoor je iemand uitnodigt."
+        },
+        "email": {
+          "name": "E-mailadres",
+          "description": "Het e-mailadres van de persoon die je uitnodigt."
+        },
+        "label": {
+          "name": "Naam",
+          "description": "De naam van de persoon die je uitnodigt (bijvoorbeeld \"Mama\")."
+        },
+        "role": {
+          "name": "Rol",
+          "description": "De rol die de persoon krijgt (MEMBER of ADMIN)."
+        }
+      }
+    },
+    "add_device": {
+      "name": "Apparaat toevoegen",
+      "description": "Voeg een nieuw apparaat toe aan een huis.",
+      "fields": {
+        "home_id": {
+          "name": "Huis",
+          "description": "Het huis waar het apparaat bij komt."
+        },
+        "product_ctn": {
+          "name": "Productcode (CTN)",
+          "description": "De productcode (bijvoorbeeld PAW5320)."
+        }
+      }
+    },
+    "create_meal": {
+      "name": "Maaltijd aanmaken",
+      "description": "Voeg een maaltijd toe aan het schema van een voerbak.",
+      "fields": {
+        "device_id": {
+          "name": "Voerbak",
+          "description": "De voerbak waarvan het schema verandert."
+        },
+        "time": {
+          "name": "Tijd",
+          "description": "Wanneer de voerbak de maaltijd geeft."
+        },
+        "portions": {
+          "name": "Porties",
+          "description": "Hoeveel porties de voerbak geeft."
+        },
+        "name": {
+          "name": "Naam",
+          "description": "De naam van de maaltijd in de Philips-app."
+        },
+        "days": {
+          "name": "Dagen",
+          "description": "De dagen van de week voor de maaltijd. Elke dag als je dit leeg laat."
+        },
+        "enabled": {
+          "name": "Ingeschakeld",
+          "description": "Of de voerbak de maaltijd geeft."
+        }
+      }
+    },
+    "update_meal": {
+      "name": "Maaltijd wijzigen",
+      "description": "Wijzig een maaltijd in het schema van een voerbak. Wat je leeg laat, blijft zoals het is.",
+      "fields": {
+        "device_id": {
+          "name": "Voerbak",
+          "description": "De voerbak waarvan het schema verandert."
+        },
+        "time": {
+          "name": "Huidige tijd",
+          "description": "De tijd die de maaltijd nu heeft."
+        },
+        "new_time": {
+          "name": "Nieuwe tijd",
+          "description": "De tijd die de maaltijd krijgt."
+        },
+        "portions": {
+          "name": "Porties",
+          "description": "Hoeveel porties de voerbak geeft."
+        },
+        "name": {
+          "name": "Naam",
+          "description": "De naam van de maaltijd in de Philips-app."
+        },
+        "days": {
+          "name": "Dagen",
+          "description": "De dagen van de week voor de maaltijd."
+        },
+        "enabled": {
+          "name": "Ingeschakeld",
+          "description": "Of de voerbak de maaltijd geeft."
+        }
+      }
+    },
+    "delete_meal": {
+      "name": "Maaltijd verwijderen",
+      "description": "Haal een maaltijd uit het schema van een voerbak.",
+      "fields": {
+        "device_id": {
+          "name": "Voerbak",
+          "description": "De voerbak waarvan het schema verandert."
+        },
+        "time": {
+          "name": "Tijd",
+          "description": "De tijd van de maaltijd."
+        }
+      }
+    }
+  }
+}
