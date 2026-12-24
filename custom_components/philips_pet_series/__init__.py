@@ -77,6 +77,10 @@ EVENT_HISTORY_DAYS = 7
 # event of a second device in the same home.
 EVENT_PAGE_SIZE = 200
 
+# Event queries that run at the same time for one home. One query took about
+# 45 ms on the Pet Series backend (measured 2026-12-24), and a home has nine.
+PARALLEL_EVENT_QUERIES = 3
+
 # Seconds between two reads of a feeder's voice recordings. The list changes
 # only when the user records a voice in the app, and each read is a Tuya cloud
 # call. A poll reads the list sooner when the active voice is not in it.
@@ -90,7 +94,6 @@ class PhilipsPetsSeriesDataUpdateCoordinator(DataUpdateCoordinator):
         self,
         hass: HomeAssistant,
         client: PetsSeriesClient,
-        delay_between_calls: float = 1,
         tuya_device_id: str | None = None,
         entry_id: str | None = None,
     ):
@@ -102,7 +105,6 @@ class PhilipsPetsSeriesDataUpdateCoordinator(DataUpdateCoordinator):
             update_interval=SCAN_INTERVAL,
         )
         self._client = client
-        self.delay_between_calls = delay_between_calls
         self._tuya_device_id = tuya_device_id
         self._ota_store = Store(hass, 1, f"{DOMAIN}.ota_history")
         self.ota_history: dict[str, list[dict]] = {}
@@ -159,6 +161,49 @@ class PhilipsPetsSeriesDataUpdateCoordinator(DataUpdateCoordinator):
         saved = await self.async_load_saved_meals()
         if saved.pop(device_id, None) is not None:
             await self._meal_store.async_save(saved)
+
+    async def _fetch_events_of_home(
+        self,
+        home,
+        home_devices: list,
+        event_types: list,
+        from_date: dt.datetime,
+        to_date: dt.datetime,
+    ) -> dict[str, list]:
+        """Return the events of one home, keyed by "<home id>_<event type>".
+
+        A type whose query failed is left out of the result.
+        """
+        free_query_slots = asyncio.Semaphore(PARALLEL_EVENT_QUERIES)
+
+        async def fetch_type(event_type) -> tuple[str, list] | None:
+            type_name = str(getattr(event_type, "value", event_type))
+            try:
+                async with free_query_slots:
+                    events = await self._client.events.get_events(
+                        home,
+                        from_date=from_date,
+                        to_date=to_date,
+                        types=str(event_type),
+                        size=EVENT_PAGE_SIZE,
+                    )
+            except Exception as err:  # noqa: BLE001 - one type must not stop the update
+                _LOGGER.warning(
+                    "Failed to fetch events %s for home %s: %s", event_type, home.id, err
+                )
+                return None
+            if _LOGGER.isEnabledFor(logging.DEBUG):
+                _LOGGER.debug(
+                    "Events in home %s from %s to %s: %s",
+                    eventlog.short_id(home.id),
+                    from_date.isoformat(),
+                    to_date.isoformat(),
+                    eventlog.describe_events(type_name, events, home_devices),
+                )
+            return f"{home.id}_{type_name}", events
+
+        results = await asyncio.gather(*(fetch_type(t) for t in event_types))
+        return dict(result for result in results if result is not None)
 
     async def _async_update_data(self):
         """Fetch data from API."""
@@ -237,44 +282,11 @@ class PhilipsPetsSeriesDataUpdateCoordinator(DataUpdateCoordinator):
                     meals_complete = False
                     continue
 
-                await asyncio.sleep(self.delay_between_calls)
-
-                # Fetch events
-                for event_type in event_types:
-                    try:
-                        home_events = await self._client.events.get_events(
-                            home,
-                            from_date=from_date,
-                            to_date=to_date,
-                            types=str(event_type),
-                            size=EVENT_PAGE_SIZE,
-                        )
-                        event_type_str = (
-                            event_type
-                            if isinstance(event_type, str)
-                            else (
-                                event_type.value
-                                if hasattr(event_type, "value")
-                                else str(event_type)
-                            )
-                        )
-
-                        key = f"{home.id}_{event_type_str}"
-                        events_by_home_and_type[key] = home_events
-                        if _LOGGER.isEnabledFor(logging.DEBUG):
-                            _LOGGER.debug(
-                                "Events in home %s from %s to %s: %s",
-                                eventlog.short_id(home.id),
-                                from_date.isoformat(),
-                                to_date.isoformat(),
-                                eventlog.describe_events(
-                                    event_type_str, home_events, home_devices
-                                ),
-                            )
-                    except Exception as e:
-                        _LOGGER.warning("Failed to fetch events %s for home %s: %s", event_type, home.id, e)
-
-                    await asyncio.sleep(self.delay_between_calls)
+                events_by_home_and_type.update(
+                    await self._fetch_events_of_home(
+                        home, home_devices, event_types, from_date, to_date
+                    )
+                )
 
                 # Fetch settings for devices
                 for device in home_devices:
@@ -373,8 +385,6 @@ class PhilipsPetsSeriesDataUpdateCoordinator(DataUpdateCoordinator):
                             # session is not asked again on every poll.
                             self._voice_read_at[device.id] = time.monotonic()
 
-                    await asyncio.sleep(self.delay_between_calls)
-
                 # Fetch meals
                 try:
                     home_meals = await self._client.meals.get_meals(home)
@@ -392,8 +402,6 @@ class PhilipsPetsSeriesDataUpdateCoordinator(DataUpdateCoordinator):
                     _LOGGER.debug("Fetched %d invites for home %s", len(home_invites), home.id)
                 except Exception as e:
                     _LOGGER.warning("Failed to fetch invites for home %s: %s", home.id, e)
-
-                await asyncio.sleep(self.delay_between_calls)
 
             try:
                 await self._save_meal_schedules(meal_devices, meals)
@@ -502,7 +510,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     coordinator = PhilipsPetsSeriesDataUpdateCoordinator(
         hass,
         client,
-        delay_between_calls=0.5,
         entry_id=entry.entry_id,
     )
 

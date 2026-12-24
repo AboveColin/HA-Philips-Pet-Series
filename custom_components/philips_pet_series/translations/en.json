@@ -183,6 +183,10 @@
           "meals_failed": "The entities were moved. Check these meals in the app: {failed}."
         }
       }
+    },
+    "camera_address_changed": {
+      "title": "The camera address of {name} changed",
+      "description": "A recorder on your network, such as Frigate, asks for the camera at `{old_path}`. That address belongs to a former device id of a feeder, so the recorder gets no picture. A feeder gets a new device id when it moves to the HomeID app or is paired again.\n\nUse this address in the recorder:\n\n`{new_address}`\n\nIf the address does not work, replace the host with the address you use to open Home Assistant. This message goes away after a restart of Home Assistant, and it comes back while a recorder still uses the old address."
     }
   }
 }
