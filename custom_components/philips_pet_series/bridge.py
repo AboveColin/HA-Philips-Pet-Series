@@ -25,16 +25,19 @@ from urllib.parse import urlsplit
 from aiohttp import web
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from homeassistant.helpers.network import get_url
 
 from .camera_mqtt import mqtt_settings
-from .const import CONF_CAMERA_MODE, CONF_IDLE_TIMEOUT
+from .const import CONF_CAMERA_MODE, CONF_IDLE_TIMEOUT, DOMAIN
+from .stream_path import outdated_path, stream_path
 
 _LOGGER = logging.getLogger(__name__)
 
 BRIDGE_PORT_BASE = 8560
+NVR_GUIDE_URL = "https://github.com/AboveColin/HA-Philips-Pet-Series/blob/main/docs/nvr.md"
 CAMERA_PRODUCT_PREFIXES = ("PAW53",)
 
 # Feeders allow only a small number of simultaneous P2P live sessions, and
@@ -196,7 +199,7 @@ class PhilipsCameraBridgeManager:
         port = self._ports.get(device_key)
         if port is None:
             return None
-        path = f"/philips-pet-{device_key.lower()}"
+        path = stream_path(device_key)
 
         host, source = None, "unknown"
         configured = getattr(self.hass.config, "internal_url", None)
@@ -473,7 +476,7 @@ class PhilipsCameraBridgeManager:
             raise RuntimeError("camera device has no Tuya device ID")
         device_key = str(device.id)
         self._device_ids.add(device_id)
-        path = f"/philips-pet-{device_key.lower()}"
+        path = stream_path(device_key)
         binary = await self._ensure_binary()
         workdir = Path(self.hass.config.path(".philips_pet_series", "bridge", device_key))
         await asyncio.to_thread(workdir.mkdir, parents=True, exist_ok=True)
@@ -593,6 +596,34 @@ class PhilipsCameraBridgeManager:
         if len(bridge.failures) >= _FAILURE_THRESHOLD:
             bridge.failed.set()
 
+    def _report_outdated_address(self, device_key: str, line: str) -> None:
+        """Raise a repair issue when a recorder asks for a former device id.
+
+        The recorder only shows that the stream is offline, so the issue names
+        the address to use now.
+        """
+        old_path = outdated_path(line, device_key)
+        if old_path is None:
+            return
+        device = self._cameras.get(device_key)
+        port = self._ports.get(device_key)
+        ir.async_create_issue(
+            self.hass,
+            DOMAIN,
+            f"camera_address_changed_{device_key}",
+            is_fixable=False,
+            is_persistent=False,
+            severity=ir.IssueSeverity.WARNING,
+            learn_more_url=NVR_GUIDE_URL,
+            translation_key="camera_address_changed",
+            translation_placeholders={
+                "name": str(getattr(device, "name", None) or device_key),
+                "old_path": old_path,
+                "new_address": self.public_stream_url(device)
+                or f"rtsp://HOME_ASSISTANT_ADDRESS:{port}{stream_path(device_key)}",
+            },
+        )
+
     async def _async_wait_for_failure(self, bridge: BridgeProcess) -> str:
         """Block until the bridge exits or reports repeated fatal errors."""
         waiter = asyncio.ensure_future(bridge.process.wait())
@@ -649,6 +680,7 @@ class PhilipsCameraBridgeManager:
             async for raw_line in process.stdout:
                 line = raw_line.decode(errors="replace").rstrip()
                 self._note_failure_line(device_key, line)
+                self._report_outdated_address(device_key, line)
                 if (
                     "failed to read request line: EOF" in line
                     or "use of closed network connection" in line
