@@ -94,7 +94,7 @@ class PhilipsPetsSeriesFeedButton(PhilipsPetsSeriesEntity, ButtonEntity):
 
             # The client returns False when it could not send the command.
             if sent:
-                await self._skips.async_dispensed(self._device, 1)
+                self._skips.dispensed(self._device, 1)
             await self.coordinator.async_request_refresh()
         except Exception as e:
             raise HomeAssistantError(f"Failed to dispense food: {e}") from e

@@ -58,3 +58,143 @@ add_device:
       required: true
       selector:
         text:
+
+create_meal:
+  name: Create meal
+  description: Add a meal to the schedule of a feeder.
+  fields:
+    device_id:
+      name: Feeder
+      description: The feeder whose schedule changes.
+      required: true
+      selector:
+        device:
+          integration: philips_pet_series
+    time:
+      name: Time
+      description: When the feeder serves the meal.
+      required: true
+      selector:
+        time:
+    portions:
+      name: Portions
+      description: How many portions the feeder serves.
+      required: true
+      selector:
+        number:
+          min: 1
+          max: 20
+          mode: box
+    name:
+      name: Name
+      description: The name of the meal in the Philips app.
+      default: Meal
+      selector:
+        text:
+    days:
+      name: Days
+      description: The weekdays of the meal. All days when left out.
+      selector:
+        select:
+          multiple: true
+          options:
+            - label: Monday
+              value: mon
+            - label: Tuesday
+              value: tue
+            - label: Wednesday
+              value: wed
+            - label: Thursday
+              value: thu
+            - label: Friday
+              value: fri
+            - label: Saturday
+              value: sat
+            - label: Sunday
+              value: sun
+    enabled:
+      name: Switched on
+      description: Whether the feeder serves the meal.
+      default: true
+      selector:
+        boolean:
+
+update_meal:
+  name: Change meal
+  description: Change a meal in the schedule of a feeder. What you leave out stays as it is.
+  fields:
+    device_id:
+      name: Feeder
+      description: The feeder whose schedule changes.
+      required: true
+      selector:
+        device:
+          integration: philips_pet_series
+    time:
+      name: Time now
+      description: The time that the meal has now.
+      required: true
+      selector:
+        time:
+    new_time:
+      name: New time
+      description: The time that the meal gets.
+      selector:
+        time:
+    portions:
+      name: Portions
+      description: How many portions the feeder serves.
+      selector:
+        number:
+          min: 1
+          max: 20
+          mode: box
+    name:
+      name: Name
+      description: The name of the meal in the Philips app.
+      selector:
+        text:
+    days:
+      name: Days
+      description: The weekdays of the meal.
+      selector:
+        select:
+          multiple: true
+          options:
+            - label: Monday
+              value: mon
+            - label: Tuesday
+              value: tue
+            - label: Wednesday
+              value: wed
+            - label: Thursday
+              value: thu
+            - label: Friday
+              value: fri
+            - label: Saturday
+              value: sat
+            - label: Sunday
+              value: sun
+    enabled:
+      name: Switched on
+      description: Whether the feeder serves the meal.
+      selector:
+        boolean:
+
+delete_meal:
+  name: Delete meal
+  description: Remove a meal from the schedule of a feeder.
+  fields:
+    device_id:
+      name: Feeder
+      description: The feeder whose schedule changes.
+      required: true
+      selector:
+        device:
+          integration: philips_pet_series
+    time:
+      name: Time
+      description: The time of the meal.
+      required: true
+      selector:
+        time:

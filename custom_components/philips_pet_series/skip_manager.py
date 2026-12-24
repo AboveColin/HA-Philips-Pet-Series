@@ -18,12 +18,9 @@ import asyncio
 from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import replace
 from datetime import datetime, timedelta
-import json
 import logging
 import time
 from typing import Any
-
-import aiohttp
 
 from homeassistant.components import persistent_notification
 from homeassistant.config_entries import ConfigEntry
@@ -34,7 +31,7 @@ from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
-from petsseries import PetsSeriesClient
+from petsseries import CommandNotSentError, PetsSeriesClient
 
 from . import meal_skip
 from .const import (
@@ -63,10 +60,6 @@ FEED_TIMEOUT = 30
 
 class MealGone(Exception):
     """The server no longer lists the meal."""
-
-
-class FeedRefused(Exception):
-    """The feed command was certainly not carried out."""
 
 
 def _store(hass: HomeAssistant, entry_id: str) -> Store:
@@ -254,6 +247,10 @@ class SkipManager:
 
     # What the entities call
 
+    def exclusive(self) -> asyncio.Lock:
+        """Return the lock for other code that changes the meals of the feeder."""
+        return self._lock
+
     async def async_skip(self, meal_id: str) -> None:
         """Skip the next occurrence of a meal."""
         async with self._lock:
@@ -279,6 +276,17 @@ class SkipManager:
                     "taken off. The options of the integration can allow the meal after it"
                 )
             await self._take_off(device, 1)
+
+    @callback
+    def dispensed(self, device, count: int) -> None:
+        """Take dispensed portions off the plan, without making the button wait.
+
+        The cloud calls can take tens of seconds. A feed button that hangs after
+        the food is out invites a second press, and that feeds twice.
+        """
+        self._entry.async_create_background_task(
+            self._hass, self.async_dispensed(device, count), f"{DOMAIN} deduct portions"
+        )
 
     async def async_dispensed(self, device, count: int) -> None:
         """Take portions that were just dispensed off the next meal.
@@ -352,7 +360,7 @@ class SkipManager:
             self._pressed_at[str(device.id)] = time.monotonic()
             try:
                 await self._feed_once(device, amount)
-            except FeedRefused as err:
+            except CommandNotSentError as err:
                 self._pressed_at.pop(str(device.id), None)
                 outcome = await self._undo_now(skip, ATTEMPTS)
                 raise HomeAssistantError(f"Nothing was fed: {err}. {outcome}") from err
@@ -399,7 +407,7 @@ class SkipManager:
                 except MealGone:
                     continue
                 except HomeAssistantError as err:
-                    failed.append(f"{_label(meal)} ({err})")
+                    failed.append(f"{meal_label(meal)} ({err})")
                 else:
                     self._set_local(str(meal.id), enabled=True)
             for skip in mine:
@@ -466,21 +474,21 @@ class SkipManager:
         old = self._skips.get(meal_id)
         if not meal.enabled and (old is None or not old.off):
             raise HomeAssistantError(
-                f"The meal at {_label(meal)} is already switched off in the Philips app"
+                f"The meal at {meal_label(meal)} is already switched off in the Philips app"
             )
         skip_at = next_meal_start(meal)
         if skip_at is None:
-            raise HomeAssistantError(f"The meal at {_label(meal)} has no next date")
+            raise HomeAssistantError(f"The meal at {meal_label(meal)} has no next date")
         if meal_skip.too_late(skip_at, now):
             raise HomeAssistantError(
-                f"The meal at {_label(meal)} starts in less than "
+                f"The meal at {meal_label(meal)} starts in less than "
                 f"{int(meal_skip.MIN_LEAD.total_seconds())} seconds, too late to change it"
             )
         skip = Skip(
             meal_id=meal_id,
             home_id=str(home.id),
             device_id=str(meal.device_id),
-            label=_label(meal),
+            label=meal_label(meal),
             skip_at=skip_at,
             due_at=now,
             # The portions on the server can still be lowered from before.
@@ -641,35 +649,19 @@ class SkipManager:
             return False
 
     async def _feed_once(self, device, amount: int) -> None:
-        """Send the feed command exactly once.
+        """Send the feed command at most once.
 
         client.publish_cloud_dps sends a command again after any error, also
         after a timeout. The feeder may have served the first one by then.
         """
         device_id = self._coordinator.tuya_device_id(device)
-        payload = {
-            "devId": device_id,
-            "gwId": device_id,
-            "dps": json.dumps({feed_dp_id(device): amount}, separators=(",", ":")),
-        }
         try:
             async with asyncio.timeout(FEED_TIMEOUT):
-                session = await self._client.tuya_session(device_id)
+                await self._client.tuya_session(device_id)
         except Exception as err:  # noqa: BLE001 - nothing was sent yet
-            raise FeedRefused(_reason(err)) from err
-        try:
-            async with asyncio.timeout(FEED_TIMEOUT):
-                result = await session.client._call(  # noqa: SLF001
-                    "thing.m.device.dp.publish", payload, version="1.0"
-                )
-        except (RuntimeError, aiohttp.ClientConnectorError) as err:
-            # RuntimeError: the cloud answered with an error. ConnectorError: the
-            # command never left. Anything else leaves the outcome open.
-            raise FeedRefused(_reason(err)) from err
-        if isinstance(result, dict) and (
-            result.get("success") is False or result.get("errorCode") or result.get("errorMsg")
-        ):
-            raise FeedRefused(f"{result.get('errorCode')} {result.get('errorMsg')}")
+            raise CommandNotSentError(_reason(err)) from err
+        async with asyncio.timeout(FEED_TIMEOUT):
+            await self._client.publish_cloud_dps_once(device_id, {feed_dp_id(device): amount})
 
     async def _undo_now(self, skip: Skip, attempts: int) -> str:
         """Put the full meal back into the schedule. Return the outcome as a sentence."""
@@ -858,7 +850,7 @@ class SkipManager:
         self._coordinator.async_update_listeners()
 
 
-def _label(meal) -> str:
+def meal_label(meal) -> str:
     """Return the local time of a meal."""
     start = next_meal_start(meal)
     return str(meal.feed_time) if start is None else f"{dt_util.as_local(start):%H:%M}"

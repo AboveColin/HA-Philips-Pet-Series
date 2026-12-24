@@ -1,9 +1,9 @@
 """Skipping meals, tested with the whole integration in a real Home Assistant.
 
 Only the Philips cloud is simulated. These tests need Home Assistant, so they
-are not part of the quick CI job:
+have a CI job of their own:
 
-    pip install pytest-homeassistant-custom-component petsseries==1.3.0 tuya-mobile==1.2.0
+    pip install -r tests_ha/requirements.txt
     python -m pytest tests_ha --asyncio-mode=auto
 """
 
@@ -20,6 +20,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.util import dt as dt_util
+from petsseries import PetsSeriesClient
 from petsseries.models import Device, Home, Meal
 from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
@@ -121,6 +122,23 @@ class FakeClient:
     async def tuya_session(self, device_id):
         return SimpleNamespace(client=self)
 
+    async def publish_cloud_dps_once(self, device_id, dps):
+        # The library's own code, so its reading of errors is tested too.
+        return await PetsSeriesClient.publish_cloud_dps_once(self, device_id, dps)
+
+    async def create_meal(self, home, meal):
+        if self.cloud.write_error:
+            raise self.cloud.write_error
+        new = replace(meal, id=f"new{len(self.cloud.meals)}", enabled=True)
+        self.cloud.meals[new.id] = new
+        return new
+
+    async def delete_meal(self, home, meal_id):
+        if self.cloud.write_error:
+            raise self.cloud.write_error
+        del self.cloud.meals[meal_id]
+        return True
+
     async def _call(self, action, payload, *, version="1.0"):
         # What the cloud knows at the moment the food drops.
         self.cloud.fed.append((json.loads(payload["dps"]), self.cloud.off()))
@@ -196,6 +214,8 @@ async def entry(hass, cloud, freezer):
     entry = MockConfigEntry(
         domain=DOMAIN, entry_id="entry1", version=4,
         data={"access_token": "a", "refresh_token": "r", "id_token": "t"},
+        # Off by default. Most tests here are about what it does when it is on.
+        options={"deduct_dispensed": True},
     )
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
@@ -220,6 +240,7 @@ async def press(hass, name):
     await hass.services.async_call(
         "button", "press", {"entity_id": eid(hass, "button", f"{name}_button")}, blocking=True
     )
+    await hass.async_block_till_done(wait_background_tasks=True)
 
 
 async def advance(hass, freezer, **delta):
@@ -770,6 +791,7 @@ async def dispense(hass, count):
         "number", "set_value",
         {"entity_id": eid(hass, "number", "number_feed_num"), "value": count}, blocking=True,
     )
+    await hass.async_block_till_done(wait_background_tasks=True)
 
 
 async def set_options(hass, entry, **values):
@@ -856,6 +878,35 @@ async def test_dispensing_more_than_the_whole_plan_ends(hass, entry, cloud):
 async def test_dispensing_zero_portions_changes_nothing(hass, entry, cloud):
     await dispense(hass, 0)
     assert cloud.writes == []
+
+
+async def test_by_default_dispensing_leaves_the_plan_alone(hass, entry, cloud):
+    hass.config_entries.async_update_entry(entry, options={})
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert option(hass, "deduct_dispensed") == "off"
+    await press(hass, "feed")
+    await dispense(hass, 2)
+    assert len(cloud.dispensed) == 2
+    assert cloud.writes == []
+
+
+async def test_the_feed_button_does_not_wait_for_the_plan(hass, entry, cloud):
+    """A button that hangs after the food is out invites a second press."""
+    answer = asyncio.Event()
+
+    async def slow(self, device):
+        await answer.wait()
+        return False
+
+    with patch(f"{PKG}.skip_manager.SkipManager._is_offline", slow):
+        await hass.services.async_call(
+            "button", "press", {"entity_id": eid(hass, "button", "feed_button")}, blocking=True
+        )
+        assert len(cloud.dispensed) == 1
+        assert cloud.writes == []
+        answer.set()
+        await hass.async_block_till_done(wait_background_tasks=True)
+    assert cloud.amounts() == [1, 2, 2]
 
 
 async def test_option_off_only_feeds(hass, entry, cloud):
@@ -1001,7 +1052,7 @@ def option(hass, key, device="feeder1"):
 
 
 async def test_option_switches_work_at_once_without_a_reload(hass, entry, cloud):
-    hass.config_entries.async_update_entry(entry, options={"camera_mode": "always"})
+    hass.config_entries.async_update_entry(entry, options={"camera_mode": "always", "deduct_dispensed": True})
     await hass.async_block_till_done(wait_background_tasks=True)
     assert option(hass, "deduct_dispensed") == "on"
     assert option(hass, "deduct_beyond_next") == "off"

@@ -109,8 +109,9 @@ for it. Open the issue and choose:
   new feeder, because the app removes them in the move.
 - **Remove the old device only**: the old device and its entities are removed.
 
-The camera address for Frigate and other recorders contains the device id, so
-change it after the move. See the [NVR guide](docs/nvr.md).
+The camera address for Frigate and other recorders contains the device id. After
+**Move to**, the old address leads to the new feeder, so the recorder keeps
+working. See the [NVR guide](docs/nvr.md).
 
 ## A note about the camera
 
@@ -149,6 +150,38 @@ Recording in Frigate, go2rtc or a similar NVR is covered in
 **[docs/nvr.md](docs/nvr.md)**, including which settings to change first and
 what each option costs you in CPU.
 
+## Changing the meal schedule from an automation
+
+Three actions change the schedule that is stored on the feeder:
+
+| Action | What it does |
+| --- | --- |
+| `philips_pet_series.create_meal` | Adds a meal: time, portions (1 to 20), and optionally a name, the weekdays and whether it is on |
+| `philips_pet_series.update_meal` | Changes the meal at a time. What you leave out stays as it is |
+| `philips_pet_series.delete_meal` | Removes the meal at a time |
+
+A meal is named by its time, because a feeder cannot have two meals at the same
+time. For example, breakfast later and smaller while you are on holiday:
+
+```yaml
+triggers:
+  - trigger: state
+    entity_id: input_boolean.holiday
+    to: "on"
+actions:
+  - action: philips_pet_series.update_meal
+    data:
+      device_id: 1234567890abcdef1234567890abcdef
+      time: "07:00"
+      new_time: "09:00"
+      portions: 2
+```
+
+Pick the action and the feeder in the visual editor, and Home Assistant fills in
+the device id. When Philips refuses a change, the action fails with the reason.
+These actions change every following day. To change one meal once, use the
+switches and buttons below.
+
 ## Skipping a meal
 
 The schedule stays on the feeder and keeps running without Home Assistant. You
@@ -182,20 +215,21 @@ While either is down the meal stays off or small, on the following days too.
 Home Assistant makes up for it as soon as both work again. Before you replace
 this version with one that has no skip switches, press **Switch all meals on**.
 
-### Dispensed portions come off the meal plan
+### Take dispensed portions off the meal plan
 
-What you dispense with **Feed one portion**, **Dispense portions now** or the
-feeder card is taken off the next meal, once. When you dispense as much as the
-next meal has, or more, that meal is skipped. Do not press **One portion given**
-as well, or the food counts twice.
+Switch on **Meal plan: deduct dispensed food** when treats should not come on top
+of the meals. What you dispense with **Feed one portion**, **Dispense portions
+now** or the feeder card is then taken off the next meal, once. When you dispense
+as much as the next meal has, or more, that meal is skipped. Do not press **One
+portion given** as well, or the food counts twice.
 
-Two switches on the page of the feeder change this. They are also in the options
+Two switches on the page of the feeder control this. They are also in the options
 of the integration, under **Configure**. With several feeders, they apply to all
 of them.
 
 | Switch | Default | What it does |
 | --- | --- | --- |
-| **Meal plan: deduct dispensed food** | On | Off: dispensing never changes the meal plan |
+| **Meal plan: deduct dispensed food** | Off | On: portions you dispense come off the next meal. Off: dispensing never changes the meal plan |
 | **Meal plan: deduct beyond next meal** | Off | On: portions that the next meal does not have come off the meals after it, also those of the next day. Off: they are extra food, and **One portion given** refuses once the next meal is skipped |
 
 - Food dispensed in the Philips app or with the button on the feeder is not

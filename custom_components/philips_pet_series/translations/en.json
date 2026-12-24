@@ -185,8 +185,18 @@
       }
     },
     "camera_address_changed": {
-      "title": "The camera address of {name} changed",
-      "description": "A recorder on your network, such as Frigate, asks for the camera at `{old_path}`. That address belongs to a former device id of a feeder, so the recorder gets no picture. A feeder gets a new device id when it moves to the HomeID app or is paired again.\n\nUse this address in the recorder:\n\n`{new_address}`\n\nIf the address does not work, replace the host with the address you use to open Home Assistant. This message goes away after a restart of Home Assistant, and it comes back while a recorder still uses the old address."
+      "title": "A recorder uses an old camera address of {name}",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Keep the old camera address?",
+            "description": "A recorder on your network, such as Frigate, asks for the camera at `{old_path}`. A feeder gets a new camera address when it moves to the HomeID app or is paired again, so the recorder gets no picture.\n\nIf this is the address in your own recorder, select **Submit**. The old address then leads to {name} again, and you do not have to change the recorder. The camera restarts for a moment.\n\nIf you do not know this address, close this window. Someone else on your network may have asked for it.\n\nYou can also use the new address in the recorder:\n\n`{new_address}`"
+          }
+        },
+        "abort": {
+          "not_loaded": "The integration is not loaded. Load it and try again."
+        }
+      }
     }
   }
 }

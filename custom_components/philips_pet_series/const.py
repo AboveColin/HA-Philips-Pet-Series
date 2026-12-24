@@ -42,9 +42,13 @@ CONF_LANGUAGE = "language"
 CONF_COUNTRY = "country"
 CONF_CAMERA_MODE = "camera_mode"
 CONF_IDLE_TIMEOUT = "idle_timeout_minutes"
+# Entry data: device id -> RTSP paths of its former device ids.
+CONF_FORMER_CAMERA_PATHS = "former_camera_paths"
 # Whether food dispensed from Home Assistant is taken off the next meal.
 CONF_DEDUCT_DISPENSED = "deduct_dispensed"
-DEDUCT_DISPENSED_DEFAULT = True
+# Off, because "Feed one portion" as a treat would otherwise skip a meal of one
+# portion for everyone who updates.
+DEDUCT_DISPENSED_DEFAULT = False
 # Whether portions that the next meal does not have come off the one after it.
 CONF_DEDUCT_BEYOND_NEXT = "deduct_beyond_next"
 DEDUCT_BEYOND_NEXT_DEFAULT = False

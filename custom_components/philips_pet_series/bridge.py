@@ -31,7 +31,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.network import get_url
 
 from .camera_mqtt import mqtt_settings
-from .const import CONF_CAMERA_MODE, CONF_IDLE_TIMEOUT, DOMAIN
+from .const import CONF_CAMERA_MODE, CONF_FORMER_CAMERA_PATHS, CONF_IDLE_TIMEOUT, DOMAIN
 from .stream_path import outdated_path, stream_path
 
 _LOGGER = logging.getLogger(__name__)
@@ -85,7 +85,7 @@ _RESTART_MAX_ATTEMPTS = 8
 # demand (no binaries shipped in this repo). A matching binary dropped into
 # ./bin/ overrides the download (development / offline installs).
 BRIDGE_BINARY_REPO = "AboveColin/tuya-ipc-terminal"
-BRIDGE_BINARY_TAG = "v1.1.0"
+BRIDGE_BINARY_TAG = "v1.2.0"
 _BRIDGE_ARCH_MAP = {
     "x86_64": "amd64",
     "amd64": "amd64",
@@ -489,6 +489,9 @@ class PhilipsCameraBridgeManager:
             PETSERIES_DEVICE_UUID=device_key,
             PETSERIES_DEVICE_SKILL='{"p2pType":4}',
             PETSERIES_RTSP_PATH=path,
+            PETSERIES_RTSP_PATH_ALIASES=",".join(
+                self.entry.data.get(CONF_FORMER_CAMERA_PATHS, {}).get(device_key, [])
+            ),
             PETSERIES_CREDS_SIDECAR=f"http://127.0.0.1:{self._sidecar_port}",
             PETSERIES_SIDECAR_TOKEN=self._token,
             PETSERIES_REQUIRE_SIDECAR="1",
@@ -611,10 +614,15 @@ class PhilipsCameraBridgeManager:
             self.hass,
             DOMAIN,
             f"camera_address_changed_{device_key}",
-            is_fixable=False,
+            is_fixable=True,
             is_persistent=False,
             severity=ir.IssueSeverity.WARNING,
             learn_more_url=NVR_GUIDE_URL,
+            data={
+                "entry_id": self.entry.entry_id,
+                "camera_id": device_key,
+                "old_path": old_path,
+            },
             translation_key="camera_address_changed",
             translation_placeholders={
                 "name": str(getattr(device, "name", None) or device_key),

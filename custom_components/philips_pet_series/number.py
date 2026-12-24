@@ -206,7 +206,7 @@ class PhilipsPetsSeriesNumber(PhilipsPetsSeriesEntity, NumberEntity):
                 and int_value > 0
                 and dp_code == feed_dp_id(self._device)
             ):
-                await self._skips.async_dispensed(self._device, int_value)
+                self._skips.dispensed(self._device, int_value)
             await self.coordinator.async_request_refresh()
         except Exception as e:
             raise HomeAssistantError(

@@ -22,3 +22,22 @@ jobs:
       - run: pip install pytest "tuya-mobile==1.2.0"
 
       - run: python -m pytest tests -q
+
+  # The whole integration in a real Home Assistant, with a simulated cloud.
+  home-assistant:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # 3.13 installs an older Home Assistant, 3.14 the newest one.
+        python-version: ["3.13", "3.14"]
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - run: pip install -r tests_ha/requirements.txt
+
+      - run: python -m pytest tests_ha -q --asyncio-mode=auto

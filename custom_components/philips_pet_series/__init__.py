@@ -43,7 +43,7 @@ from .const import (
     DOMAIN,
     REMOVED_DP_SENSORS,
 )
-from . import eventlog, firmware, migration, websocket
+from . import eventlog, firmware, meal_actions, migration, websocket
 from .bridge import PhilipsCameraBridgeManager
 from .frontend import JSModuleRegistration
 from .lanbeacon import BeaconListener
@@ -715,6 +715,7 @@ async def async_setup_services(hass: HomeAssistant, client: PetsSeriesClient):
     hass.services.async_register(DOMAIN, "create_home", handle_create_home)
     hass.services.async_register(DOMAIN, "send_home_invite", handle_send_home_invite)
     hass.services.async_register(DOMAIN, "add_device", handle_add_device)
+    meal_actions.async_register(hass)
     hass.data.setdefault(DOMAIN, {})["services_registered"] = True
     # hass.services.async_register(DOMAIN, "reset_device_filter", handle_reset_device_filter)
 
