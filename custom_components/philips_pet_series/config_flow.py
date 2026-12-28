@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from typing import Any, Dict, Optional
+from typing import Any
 
 import voluptuous as vol  # type: ignore[import-not-found]
 from homeassistant import config_entries  # type: ignore[import-not-found]
@@ -110,16 +110,16 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):  # type: ignore[call
     @staticmethod
     def async_get_options_flow(
         config_entry: config_entries.ConfigEntry,
-    ) -> "OptionsFlowHandler":
+    ) -> OptionsFlowHandler:
         """Return the options flow for camera-streaming behaviour."""
         return OptionsFlowHandler()
 
     def __init__(self) -> None:
-        self._auth: Optional[AuthManager] = None
+        self._auth: AuthManager | None = None
         self._email = ""
-        self._vtoken: Optional[str] = None
-        self._entry_data: Optional[Dict[str, Any]] = None
-        self._entry: Optional[config_entries.ConfigEntry] = None
+        self._vtoken: str | None = None
+        self._entry_data: dict[str, Any] | None = None
+        self._entry: config_entries.ConfigEntry | None = None
         self._detail = ""
         self._detail_is_bug = True
 
@@ -132,7 +132,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):  # type: ignore[call
         self._detail = text
         self._detail_is_bug = is_bug
 
-    def _placeholders(self) -> Dict[str, str]:
+    def _placeholders(self) -> dict[str, str]:
         """Form placeholders, carrying the last failure into the dialog.
 
         The error line itself renders as plain text, so the code block and the
@@ -170,11 +170,11 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):  # type: ignore[call
         """
         await self._close_auth()
 
-    async def async_step_user(self, user_input: Optional[Dict[str, Any]] = None) -> FlowResult:
+    async def async_step_user(self, user_input: dict[str, Any] | None = None) -> FlowResult:
         """Collect the account email and send its one-time code."""
         if self._async_current_entries():
             return self.async_abort(reason="already_configured")
-        errors: Dict[str, str] = {}
+        errors: dict[str, str] = {}
         if user_input is not None:
             self._set_detail("")
             self._email = user_input["email"].strip().lower()
@@ -193,9 +193,9 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):  # type: ignore[call
             description_placeholders=self._placeholders(),
         )
 
-    async def async_step_code(self, user_input: Optional[Dict[str, Any]] = None) -> FlowResult:
+    async def async_step_code(self, user_input: dict[str, Any] | None = None) -> FlowResult:
         """Collect the emailed code and finish authentication."""
-        errors: Dict[str, str] = {}
+        errors: dict[str, str] = {}
         if user_input is not None:
             self._set_detail("")
             try:
@@ -259,7 +259,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):  # type: ignore[call
         )
 
     async def async_step_settings(
-        self, user_input: Optional[Dict[str, Any]] = None
+        self, user_input: dict[str, Any] | None = None
     ) -> FlowResult:
         """Collect regional settings and the camera mode.
 
@@ -307,13 +307,13 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):  # type: ignore[call
         )
         return self.async_show_form(step_id="settings", data_schema=schema)
 
-    async def async_step_reconfigure(self, user_input: Optional[Dict[str, Any]] = None) -> FlowResult:
+    async def async_step_reconfigure(self, user_input: dict[str, Any] | None = None) -> FlowResult:
         """Start reconfiguration with the email OTP flow."""
         entry_id = self.context.get("entry_id")
         self._entry = self.hass.config_entries.async_get_entry(entry_id) if entry_id else None
         if self._entry is None:
             return self.async_abort(reason="unknown_entry")
-        errors: Dict[str, str] = {}
+        errors: dict[str, str] = {}
         if user_input is not None:
             self._set_detail("")
             self._email = user_input["email"].strip().lower()
@@ -333,10 +333,10 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):  # type: ignore[call
         )
 
     async def async_step_reconfigure_code(
-        self, user_input: Optional[Dict[str, Any]] = None
+        self, user_input: dict[str, Any] | None = None
     ) -> FlowResult:
         """Validate the OTP and replace credentials on the existing entry."""
-        errors: Dict[str, str] = {}
+        errors: dict[str, str] = {}
         if user_input is not None and self._entry is not None:
             self._set_detail("")
             try:
@@ -410,9 +410,9 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):  # type: ignore[call
             return self.async_abort(reason="unknown_entry")
         return await self.async_step_reauth_user()
 
-    async def async_step_reauth_user(self, user_input: Optional[Dict[str, Any]] = None) -> FlowResult:
+    async def async_step_reauth_user(self, user_input: dict[str, Any] | None = None) -> FlowResult:
         """Collect the re-authentication email."""
-        errors: Dict[str, str] = {}
+        errors: dict[str, str] = {}
         if user_input is not None:
             self._set_detail("")
             self._email = user_input["email"].strip().lower()
@@ -431,9 +431,9 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):  # type: ignore[call
             description_placeholders=self._placeholders(),
         )
 
-    async def async_step_reauth_code(self, user_input: Optional[Dict[str, Any]] = None) -> FlowResult:
+    async def async_step_reauth_code(self, user_input: dict[str, Any] | None = None) -> FlowResult:
         """Apply refreshed tokens to the existing entry."""
-        errors: Dict[str, str] = {}
+        errors: dict[str, str] = {}
         if user_input is not None and self._entry is not None:
             self._set_detail("")
             try:
@@ -482,7 +482,7 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
     """Adjust behaviour that does not require re-authentication."""
 
     async def async_step_init(
-        self, user_input: Optional[Dict[str, Any]] = None
+        self, user_input: dict[str, Any] | None = None
     ) -> FlowResult:
         if user_input is not None:
             return self.async_create_entry(title="", data=user_input)

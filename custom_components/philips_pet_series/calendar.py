@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import logging
 from datetime import datetime, timedelta
-from typing import List, override
 
 from homeassistant.components.calendar import CalendarEntity, CalendarEvent
 from homeassistant.config_entries import ConfigEntry
@@ -48,7 +47,7 @@ class PhilipsPetsSeriesCalendar(CalendarEntity):
         self._attr_name = "Meal schedule"
         self._attr_unique_id = f"{device.id}_meal_calendar"
         self._attr_timezone = str(self.coordinator.hass.config.time_zone)
-        self._events: List[CalendarEvent] = []
+        self._events: list[CalendarEvent] = []
 
         _LOGGER.debug(f"Initialized calendar for device {device.id}")
 
@@ -64,7 +63,7 @@ class PhilipsPetsSeriesCalendar(CalendarEntity):
 
     async def async_get_events(
         self, hass, start_date: datetime, end_date: datetime
-    ) -> List[CalendarEvent]:
+    ) -> list[CalendarEvent]:
         """Return a list of CalendarEvent based on Meal data within the given date range."""
         events = self._build_events(start_date, end_date)
         self._events = events
@@ -73,7 +72,7 @@ class PhilipsPetsSeriesCalendar(CalendarEntity):
 
     def _build_events(
         self, start_date: datetime, end_date: datetime
-    ) -> List[CalendarEvent]:
+    ) -> list[CalendarEvent]:
         """Expand this device's enabled meals into events across a date range."""
         return [
             CalendarEvent(

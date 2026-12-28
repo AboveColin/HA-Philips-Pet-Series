@@ -659,7 +659,7 @@ class PhilipsCameraBridgeManager:
             bridge.process.terminate()
             try:
                 await asyncio.wait_for(bridge.process.wait(), timeout=10)
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 bridge.process.kill()
                 await bridge.process.wait()
 

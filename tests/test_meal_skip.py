@@ -7,7 +7,7 @@ rule is checked on its own.
 import importlib.util
 import json
 import sys
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 # Loaded straight from the file, for the same reason as in test_firmware.py.
@@ -23,7 +23,7 @@ meal_skip = importlib.util.module_from_spec(_spec)
 sys.modules[_spec.name] = meal_skip
 _spec.loader.exec_module(meal_skip)
 
-NOW = datetime(2026, 12, 12, 18, 0, tzinfo=timezone.utc)
+NOW = datetime(2026, 12, 12, 18, 0, tzinfo=UTC)
 MEAL_AT = NOW + timedelta(hours=1)
 
 
