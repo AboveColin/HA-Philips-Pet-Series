@@ -8,7 +8,7 @@ sensor.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 import logging
 
 from homeassistant.util import dt as dt_util
@@ -91,7 +91,7 @@ def _expand(meals, start: datetime, end: datetime) -> list[MealOccurrence]:
             if current.weekday() in repeat_days:
                 naive = datetime.combine(current, feed_time)
                 if is_utc:
-                    begin = naive.replace(tzinfo=timezone.utc)
+                    begin = naive.replace(tzinfo=UTC)
                 else:
                     begin = dt_util.as_utc(naive)
                 finish = begin + MEAL_DURATION
